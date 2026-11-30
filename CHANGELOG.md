@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-11-30
+
+### Dependencies
+
+- Update daily dependencies ([#157](https://github.com/pederbe/esdieff/pull/157))
+- Update daily dependencies ([#160](https://github.com/pederbe/esdieff/pull/160))
+
+
 ## [0.5.1] - 2026-11-23
 
 ### Dependencies
