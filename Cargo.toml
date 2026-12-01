@@ -36,5 +36,5 @@ inherits = "release"
 lto = "thin"
 
 [dev-dependencies]
-sha2 = "=0.11.2"
-jsonschema = { version = "=0.63.2", default-features = false, features = ["arbitrary-precision"] }
+sha2 = "=0.11.3"
+jsonschema = { version = "=0.64.0", default-features = false, features = ["arbitrary-precision"] }
