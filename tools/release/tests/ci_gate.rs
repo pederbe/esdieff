@@ -52,6 +52,13 @@ fn website_selection_tracks_published_inputs_without_publishing_source_only_chan
         ("site/index.html", false, true, true, true),
         ("site/og.png", false, true, true, true),
         ("tools/site/package-lock.json", false, true, true, true),
+        (
+            ".github/actions/site-dependencies/action.yml",
+            false,
+            true,
+            true,
+            true,
+        ),
         ("docs/guides/testing-values.md", false, true, false, true),
         ("book.toml", false, true, false, true),
         ("CONTEXT.md", false, true, false, true),
@@ -141,7 +148,7 @@ fn website_selection_tracks_published_inputs_without_publishing_source_only_chan
         }
     }
     // Application changes are checked on every platform. Release installation checks
-    // also run when what a release packages, or how CI selects it, changes.
+    // also run when what a release packages or what its builds depend on changes.
     for path in [
         "Cargo.toml",
         "Cargo.lock",
@@ -152,7 +159,7 @@ fn website_selection_tracks_published_inputs_without_publishing_source_only_chan
         "packaging/homebrew/esdieff.rb",
         "scripts/check-packages.sh",
         "scripts/install-dist.sh",
-        ".github/workflows/ci.yml",
+        ".github/actions/cargo-download-cache/action.yml",
     ] {
         assert_eq!(
             selected("pull_request", "checked-base", path, ""),
@@ -165,6 +172,21 @@ fn website_selection_tracks_published_inputs_without_publishing_source_only_chan
             "post-merge selection must not repeat packaged-input checks: {path}"
         );
     }
+    assert_eq!(
+        selected(
+            "pull_request",
+            "checked-base",
+            ".github/workflows/ci.yml",
+            ""
+        ),
+        "rust=true\nrelease_tools=false\nartifacts=true\ndocs=true\nstyles=true\nwebsite=false\n",
+        "CI workflow edits must exercise the checks it defines"
+    );
+    assert_eq!(
+        selected("push", "checked-base", ".github/workflows/ci.yml", ""),
+        "rust=false\nrelease_tools=false\nartifacts=false\ndocs=false\nstyles=false\nwebsite=false\n",
+        "CI workflow edits must not repeat checks or deploy after merge"
+    );
     // Shared actions install tools for the release, documentation and website jobs.
     assert_eq!(
         selected(

@@ -77,22 +77,28 @@ jobs:
                   rust=true
                   artifacts=true
                   ;;
+                .github/actions/site-dependencies/*|site/*|tools/site/*)
+                  docs=true
+                  styles=true
+                  website=true
+                  ;;
                 .github/actions/*)
                   artifacts=true
                   docs=true
                   website=true
                   ;;
+                .github/workflows/ci.yml)
+                  rust=true
+                  artifacts=true
+                  docs=true
+                  styles=true
+                  ;;
                 # The checks job builds and tests every application change on each
                 # platform. Release checks rebuild the archives only when what they
                 # package or how they package it changes.
-                .github/workflows/ci.yml|Cargo.toml|Cargo.lock|rust-toolchain.toml|dist-workspace.toml|about.toml|about.hbs|packaging/*|scripts/check-packages.sh|scripts/install-dist.sh)
+                Cargo.toml|Cargo.lock|rust-toolchain.toml|dist-workspace.toml|about.toml|about.hbs|packaging/*|scripts/check-packages.sh|scripts/install-dist.sh)
                   rust=true
                   artifacts=true
-                  ;;
-                site/*|tools/site/*)
-                  docs=true
-                  styles=true
-                  website=true
                   ;;
                 docs/*|book.toml|CONTEXT.md|GLOSSARY.md|wrangler.jsonc|scripts/build-site.sh|.github/workflows/website.yml)
                   docs=true
@@ -244,16 +250,11 @@ jobs:
         with:
           tool: mdbook@0.5.4
           binary: mdbook
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: needs.changes.outputs.styles == 'true'
-        with:
-          node-version: '26.14.0'
-          cache: npm
-          cache-dependency-path: tools/site/package-lock.json
+      - if: needs.changes.outputs.styles == 'true'
+        uses: ./.github/actions/site-dependencies
       - name: Check generated landing styles
         if: needs.changes.outputs.styles == 'true'
         run: |
-          npm ci --ignore-scripts --no-audit --no-fund --prefix tools/site
           npm run build:landing --prefix tools/site
           git diff --exit-code -- site/landing.css
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
