@@ -1,0 +1,49 @@
+name: Install site dependencies
+description: Install the locked npm dependencies and reuse downloaded packages.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: '26.14.0'
+        package-manager-cache: false
+    - name: Restore npm downloads
+      id: npm
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/esdieff-npm/_cacache
+        key: npm-downloads-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/site/package-lock.json') }}
+        restore-keys: npm-downloads-${{ runner.os }}-${{ runner.arch }}-
+    - name: Install locked site dependencies
+      shell: bash
+      env:
+        npm_config_cache: ${{ runner.temp }}/esdieff-npm
+      run: npm ci --prefer-offline --loglevel=http --ignore-scripts --no-audit --no-fund --prefix tools/site
+    - name: Drop superseded npm downloads
+      id: prune
+      if: >-
+        github.repository == 'pederbe/esdieff' && github.ref == 'refs/heads/main' &&
+        steps.npm.outputs.cache-hit != 'true' && steps.npm.outputs.cache-matched-key != ''
+      continue-on-error: true
+      shell: bash
+      env:
+        npm_config_cache: ${{ runner.temp }}/esdieff-npm
+      run: |
+        set -euo pipefail
+        export LC_ALL=C
+        # Limit pruning to known public-registry tarball keys.
+        jq -r '.packages[].resolved // empty | "make-fetch-happen:request-cache:" + .' tools/site/package-lock.json |
+          sort -u > "$RUNNER_TEMP/esdieff-npm-locked-keys"
+        npm cache ls |
+          sed -n '\#^make-fetch-happen:request-cache:https://registry\.npmjs\.org/.*\.tgz$#p' |
+          sort -u | comm -23 - "$RUNNER_TEMP/esdieff-npm-locked-keys" |
+          xargs -r -d '\n' npm cache clean
+        npm cache verify
+    - name: Save npm downloads
+      if: >-
+        github.repository == 'pederbe/esdieff' && github.ref == 'refs/heads/main' &&
+        steps.npm.outputs.cache-hit != 'true' && steps.prune.outcome != 'failure'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/esdieff-npm/_cacache
+        key: ${{ steps.npm.outputs.cache-primary-key }}
