@@ -96,10 +96,13 @@ jobs:
         if: ${{ !inputs.verify_only }}
         with:
           toolchain: stable
-      - uses: Swatinem/rust-cache@v2.9.3
+      - id: rust
+        uses: Swatinem/rust-cache@v2.9.3
         if: ${{ !inputs.verify_only }}
         with:
           workspaces: tools/release -> target
+      - if: ${{ !inputs.verify_only && steps.rust.outputs.cache-hit != 'true' }}
+        uses: ./.github/actions/cargo-download-cache
       - name: Install standard repository tools
         run: |
           sudo apt-get update -q

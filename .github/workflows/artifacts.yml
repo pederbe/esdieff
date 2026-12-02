@@ -51,12 +51,15 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: stable
-      - uses: Swatinem/rust-cache@v2.9.3
+      - id: rust
+        uses: Swatinem/rust-cache@v2.9.3
         with:
           workspaces: |
             . -> target
             tools/release -> target
           key: artifact-${{ matrix.target }}
+      - if: steps.rust.outputs.cache-hit != 'true'
+        uses: ./.github/actions/cargo-download-cache
       - uses: ./.github/actions/tool
         with:
           tool: cargo-about@0.9.3

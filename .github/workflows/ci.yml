@@ -73,6 +73,10 @@ jobs:
                   release_tools=true
                   artifacts=true
                   ;;
+                .github/actions/cargo-download-cache/*)
+                  rust=true
+                  artifacts=true
+                  ;;
                 .github/actions/*)
                   artifacts=true
                   docs=true
@@ -137,13 +141,16 @@ jobs:
         with:
           toolchain: stable
           components: rustfmt, clippy
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - id: rust
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: |
             . -> target
             tools/release -> target
             tools/terminal-html -> target
           shared-key: checks-${{ matrix.os }}
+      - if: steps.rust.outputs.cache-hit != 'true'
+        uses: ./.github/actions/cargo-download-cache
       - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2
         if: runner.os == 'Linux'
         with:
@@ -151,13 +158,12 @@ jobs:
       - name: Run maintained checks
         run: bash scripts/check.sh ${{ needs.changes.outputs.rust == 'true' && '--all' || '--release-tools-only' }}
 
-  # Pull requests can restore caches only from their own branch and main, and pushes to
-  # main skip the checks. This job refills main's caches when the lock file, toolchain or a
-  # pinned tool changes, so later pull requests restore them instead of rebuilding.
+  # Main skips validation after merge. Keep its crate archives, compiled output,
+  # and pinned tools available to pull requests with this separate job.
   warm:
     name: Warm caches (${{ matrix.os }})
     needs: changes
-    if: github.event_name == 'push'
+    if: github.repository == 'pederbe/esdieff' && github.event_name == 'push' && github.ref == 'refs/heads/main'
     strategy:
       fail-fast: false
       matrix:
@@ -189,6 +195,21 @@ jobs:
             tools/release -> target
             tools/terminal-html -> target
           shared-key: checks-${{ matrix.os }}
+      - if: matrix.os != 'ubuntu-26.04'
+        id: cargo-downloads
+        uses: ./.github/actions/cargo-download-cache
+      - name: Fetch locked Cargo dependencies
+        if: matrix.os != 'ubuntu-26.04' && steps.cargo-downloads.outputs.cache-hit != 'true'
+        run: |
+          cargo fetch --locked
+          cargo fetch --locked --manifest-path tools/release/Cargo.toml
+          cargo fetch --locked --manifest-path tools/terminal-html/Cargo.toml
+      - name: Save Cargo downloads
+        if: matrix.os != 'ubuntu-26.04' && steps.cargo-downloads.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.CARGO_HOME }}/registry/cache
+          key: ${{ steps.cargo-downloads.outputs.cache-key }}
       - name: Compile the checks
         if: matrix.os != 'ubuntu-26.04' && steps.rust.outputs.cache-hit != 'true'
         run: bash scripts/check.sh --warm
