@@ -434,10 +434,12 @@ jobs:
           trap 'kill "$server" 2>/dev/null || true' EXIT
           for _ in {1..100}; do test ! -f "$RUNNER_TEMP/binstall-port" || break; sleep 0.1; done
           port=$(cat "$RUNNER_TEMP/binstall-port")
+          # Binstall stages downloads under --root. Keep it on the install drive.
+          binstall_dir=$RUNNER_TEMP/binstall-bin
           cargo binstall --no-confirm --allow-insecure-http --disable-strategies compile,quick-install \
             --manifest-path Cargo.toml --version "$version" --target "$TARGET" \
             --pkg-url "http://127.0.0.1:$port/esdieff-$TARGET.$ARCHIVE" \
             --pkg-fmt "$PACKAGE_FORMAT" --bin-dir "$BIN_DIR" \
-            --install-path "$RUNNER_TEMP/binstall-bin" esdieff
-          "$tool" smoke "$RUNNER_TEMP/binstall-bin/esdieff$suffix" "$version"
-          rm -rf "$RUNNER_TEMP/binstall-bin"
+            --root "$binstall_dir" --install-path "$binstall_dir" esdieff
+          "$tool" smoke "$binstall_dir/esdieff$suffix" "$version"
+          rm -rf "$binstall_dir"
