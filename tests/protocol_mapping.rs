@@ -287,6 +287,88 @@ fn a_selected_root_checks_unused_definitions_and_keeps_unfinished_branches() {
 }
 
 #[test]
+fn an_unresolved_direct_item_does_not_make_the_ble_check_incomplete() {
+    let model = json!({
+        "info": {},
+        "sdfProperty": {"p": {
+            "type": "array",
+            "items": {"sdfRef": "#/sdfData/absent"},
+            "sdfProtocolMap": {"ble": {"serviceID": "1809", "characteristicID": "2A1D"}}
+        }}
+    });
+    let report = check(&[model], &[], Assessment::Initial);
+    assert_eq!(report["outcome"]["disposition"], "undetermined");
+    assert_eq!(report["protocol_mapping"]["status"], "passed");
+    assert_eq!(report["protocol_mapping"]["complete"], true);
+    assert_eq!(report["protocol_mapping"]["checked"], 1);
+}
+
+#[test]
+fn shared_ble_mapping_does_not_repeat_in_data_alternatives() {
+    for (selector, alternatives, assessment) in [
+        ("enum", json!(["one", "two"]), Assessment::Initial),
+        (
+            "sdfChoice",
+            json!({"plain": {}, "nested": {"enum": ["one", "two"]}}),
+            Assessment::FullBaseline,
+        ),
+    ] {
+        let mut model = json!({
+            "info": {},
+            "sdfProperty": {"p": {
+                "type": "string",
+                "sdfProtocolMap": {"ble": {"serviceID": "1809", "characteristicID": "2A1D"}}
+            }}
+        });
+        model["sdfProperty"]["p"][selector] = alternatives;
+        let report = check(&[model.clone()], &[], assessment);
+        assert_eq!(report["outcome"]["disposition"], "passed", "{report}");
+        assert_eq!(report["outcome"]["warnings"], 0);
+        assert_eq!(report["protocol_mapping"]["checked"], 1);
+        model["sdfProperty"]["p"]["sdfProtocolMap"]["zigbee"] = json!(7);
+        let mixed = check(&[model], &[], assessment);
+        assert_eq!(mixed["outcome"]["warnings"], 0, "{mixed}");
+        assert_eq!(mixed["outcome"]["notices"], 1, "{mixed}");
+        assert_eq!(mixed["protocol_mapping"]["checked"], 1);
+    }
+}
+
+#[test]
+fn local_and_referenced_data_alternative_maps_keep_their_existing_findings() {
+    let model = json!({
+        "info": {},
+        "sdfData": {"Library": {"sdfProtocolMap": {"vendor": true}}},
+        "sdfProperty": {
+            "Shared": {
+                "type": "string",
+                "sdfProtocolMap": {"ble": {"serviceID": "1809", "characteristicID": "2A1D"}},
+                "sdfChoice": {
+                    "local": {"sdfProtocolMap": {"vendor": true}},
+                    "plain": {}
+                }
+            },
+            "Referenced": {
+                "type": "string",
+                "sdfChoice": {"import": {"sdfRef": "#/sdfData/Library"}}
+            }
+        }
+    });
+    let report = check(&[model], &[], Assessment::Initial);
+    assert_eq!(report["outcome"]["disposition"], "failed", "{report}");
+    assert_eq!(report["protocol_mapping"]["checked"], 1);
+    assert_eq!(report["protocol_mapping"]["status"], "passed");
+    for pointer in [
+        "/sdfProperty/Shared/sdfChoice/local/sdfProtocolMap",
+        "/sdfProperty/Referenced/sdfChoice/import/sdfProtocolMap",
+    ] {
+        finding(&report, "quality.unfamiliar", pointer);
+    }
+    assert!(!findings(&report).iter().any(|row| {
+        row["primary"]["pointer"] == "/sdfProperty/Shared/sdfChoice/plain/sdfProtocolMap"
+    }));
+}
+
+#[test]
 fn full_coverage_retains_unsupported_siblings_and_critical_feature_deferral() {
     let mut mixed = json!({
         "info": {},

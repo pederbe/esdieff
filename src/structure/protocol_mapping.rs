@@ -1,7 +1,7 @@
 //! BLE structure from draft-ietf-asdf-sdf-protocol-mapping-13, Sections 3 and 4.1
 //! and Appendix A. Only the resolved affordance view supplies mapping values.
 use super::{CheckView, Checker, Rule};
-use crate::{Class, Field, JsonKind, inventory::Requirement, role::Role};
+use crate::{Class, Field, JsonKind, OriginKind, inventory::Requirement, role::Role};
 
 pub(super) const DRAFT: &str = "draft-ietf-asdf-sdf-protocol-mapping-13";
 pub(super) const CITATION: &str =
@@ -99,24 +99,89 @@ struct Members<'a, 'view, const N: usize> {
 }
 
 impl<'a, 'view> Checker<'a, 'view, '_> {
-    pub(super) fn observes_mapping(&self, key: &str, role: Role) -> bool {
-        self.result.protocol_mapping.is_some()
-            && key == "sdfProtocolMap"
-            && matches!(
-                role,
-                Role::Definition(Class::Property | Class::Action | Class::Event)
-            )
+    /// Returns None when this quality still needs ordinary vocabulary assessment.
+    pub(super) fn mapping_field(
+        &mut self,
+        field: CheckView<'a, 'view>,
+        key: &str,
+        role: Role,
+    ) -> Option<bool> {
+        if self.result.protocol_mapping.is_none() || key != "sdfProtocolMap" {
+            return None;
+        }
+        if mapping_position(role) {
+            return Some(self.protocol_mapping(field, role));
+        }
+        if role == Role::Data && self.alternative.is_some() {
+            match self.shared_alternative_mapping(field) {
+                Ok(true) => return Some(true),
+                Err(()) => return Some(false),
+                Ok(false) => {}
+            }
+        }
+        None
     }
 
-    pub(super) fn mapping_unfinished(&mut self, view: CheckView<'a, 'view>) {
-        if view.effective().is_some()
+    fn shared_alternative_mapping(&mut self, field: CheckView<'a, 'view>) -> Result<bool, ()> {
+        let CheckView::Effective { model, mut node } = field else {
+            return Ok(false);
+        };
+        // A synthetic alternative copies the shared qualities of its owner.
+        // Follow only inherited copies of the very same authored member.
+        while model.nodes[node].kind == OriginKind::Inherited {
+            let Some(container) = model.nodes[node]
+                .parent
+                .and_then(|branch| model.nodes[branch].parent)
+                .filter(|&container| {
+                    matches!(model.nodes[container].key, Some("enum" | "sdfChoice"))
+                })
+            else {
+                break;
+            };
+            let Some(owner) = model.nodes[container].parent else {
+                break;
+            };
+            let source = model.nodes[node].source;
+            let mut shared = None;
+            for quality in (CheckView::Effective { model, node: owner }).children() {
+                let name = quality.member_name().present();
+                if !self.debit(quality, name.map_or(1, |key| key.len() + 1)) {
+                    return Err(());
+                }
+                if name == Some("sdfProtocolMap")
+                    && quality.source().source_id() == source.source_id()
+                    && quality.source().node == source.node
+                {
+                    let CheckView::Effective { node, .. } = quality else {
+                        unreachable!("effective alternative owner's quality");
+                    };
+                    shared = Some(node);
+                    break;
+                }
+            }
+            let Some(shared) = shared else {
+                break;
+            };
+            if model.nodes[owner].role.is_some_and(mapping_position) {
+                return Ok(true);
+            }
+            node = shared;
+        }
+        Ok(false)
+    }
+
+    pub(super) fn mapping_unfinished(&mut self, view: CheckView<'a, 'view>, role: Role) {
+        // An unavailable grouping can conceal affordances. Data-only branches
+        // cannot affect which BLE maps are present or what they contain.
+        if (mapping_position(role) || role.allows(Class::Property))
+            && view.effective().is_some()
             && let Some(summary) = &mut self.result.protocol_mapping
         {
             summary.complete = false;
         }
     }
 
-    pub(super) fn protocol_mapping(&mut self, map: CheckView<'a, 'view>, role: Role) -> bool {
+    fn protocol_mapping(&mut self, map: CheckView<'a, 'view>, role: Role) -> bool {
         // The source pass establishes the extension position. The effective pass
         // decides which entries survived composition and owns their diagnostics.
         self.result
@@ -348,6 +413,13 @@ impl<'a, 'view> Checker<'a, 'view, '_> {
 
 fn present(view: CheckView<'_, '_>) -> bool {
     matches!(view, CheckView::Effective { model, node } if !model.nodes[node].deleted)
+}
+
+fn mapping_position(role: Role) -> bool {
+    matches!(
+        role,
+        Role::Definition(Class::Property | Class::Action | Class::Event)
+    )
 }
 
 fn readable_text<'a>(view: CheckView<'a, '_>) -> Field<&'a str> {

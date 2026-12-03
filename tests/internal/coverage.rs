@@ -576,7 +576,7 @@ fn full_assesses_unfamiliar_sdf_type_spelling_without_assuming_meaning() {
 }
 
 #[test]
-fn full_rejects_malformed_sdf_type_names_at_the_authored_value() {
+fn full_rejects_malformed_sdf_type_names_with_authored_and_effective_locations() {
     for spelling in [
         "",
         "Upper",
@@ -599,13 +599,21 @@ fn full_rejects_malformed_sdf_type_names_at_the_authored_value() {
             Some(AssessmentStatus::Assessed)
         );
         let diagnostics = report.diagnostics();
-        let finding = diagnostics
+        let mut findings = diagnostics
             .conditions()
-            .find(|condition| condition.code() == "data.sdf_type_name_syntax")
-            .unwrap();
+            .filter(|condition| condition.code() == "data.sdf_type_name_syntax");
+        let finding = findings.next().unwrap();
+        assert!(findings.next().is_none());
         assert_eq!(finding.severity(), esdieff::Severity::Error);
         assert_eq!(finding.coverage_owner(), Some("full.critical-extensions/1"));
-        let Field::Present(ReportLocation::Source(location)) = finding.primary() else {
+        let Field::Present(ReportLocation::Effective(effective)) = finding.primary() else {
+            panic!("expected effective sdfType location");
+        };
+        assert_eq!(
+            effective.pointer().require().unwrap(),
+            "/sdfProperty/p/sdfType"
+        );
+        let Some(ReportLocation::Source(location)) = finding.related().next() else {
             panic!("expected authored sdfType location");
         };
         assert_eq!(
@@ -618,6 +626,30 @@ fn full_rejects_malformed_sdf_type_names_at_the_authored_value() {
         let initial = catalogue.check(CheckRequest::new()).unwrap();
         assert_eq!(initial.outcome().errors(), 0);
     }
+}
+
+#[test]
+fn full_preserves_authored_sdf_type_evidence_when_composition_cannot_finish() {
+    let text =
+        br##"{"info":{},"sdfProperty":{"p":{"sdfRef":"#/sdfData/absent","sdfType":"Vendor"}}}"##;
+    let catalogue = Catalogue::from_inputs(&[SourceInput::supplied("m", text)]).unwrap();
+    let report = catalogue
+        .check(CheckRequest::new().assessment(Assessment::FullBaseline))
+        .unwrap();
+    assert_eq!(report.outcome().disposition(), esdieff::Disposition::Failed);
+    assert!(!report.outcome().complete());
+    let diagnostics = report.diagnostics();
+    let finding = diagnostics
+        .conditions()
+        .find(|condition| condition.code() == "data.sdf_type_name_syntax")
+        .unwrap();
+    let Field::Present(ReportLocation::Source(authored)) = finding.primary() else {
+        panic!("expected authored sdfType location");
+    };
+    assert_eq!(
+        authored.pointer().require().unwrap(),
+        "/sdfProperty/p/sdfType"
+    );
 }
 
 #[test]

@@ -774,6 +774,7 @@ impl<'a> Structure<'a> {
             roles: Vec::new(),
             number_work: None,
             alternative: None,
+            sdf_type_name_findings: Vec::new(),
         };
         let completed = checker.debit(view, 1) && checker.visit(view, role, false);
         *self = checker.result;
@@ -819,6 +820,7 @@ impl<'a> Structure<'a> {
             roles: Vec::new(),
             number_work: None,
             alternative: None,
+            sdf_type_name_findings: Vec::new(),
         };
         let view = |node| match node {
             crate::effective::ViewNode::Source(json) => CheckView::Source(json),
@@ -880,6 +882,7 @@ impl<'a> Structure<'a> {
             roles: Vec::new(),
             number_work: None,
             alternative: None,
+            sdf_type_name_findings: Vec::new(),
         };
         match gate {
             FeatureContext::Clear(modified) => {
@@ -922,6 +925,7 @@ impl<'a> Structure<'a> {
             roles: Vec::new(),
             number_work: None,
             alternative: None,
+            sdf_type_name_findings: Vec::new(),
         };
         let enabled = &crate::assessment::profile(profile).enabled;
         checker.result.protocol_mapping = protocol_mapping;
@@ -1028,6 +1032,7 @@ impl<'a> Structure<'a> {
             roles: Vec::new(),
             number_work: None,
             alternative: None,
+            sdf_type_name_findings: Vec::new(),
         };
         checker.feature_context(root)
     }
@@ -1067,6 +1072,11 @@ impl<'a> Structure<'a> {
             self.advisory.unknown = true;
             return;
         }
+        let sdf_type_name_findings = if enabled.full {
+            self.sdf_type_name_findings(budget)
+        } else {
+            Vec::new()
+        };
         let mut storage = catalogue.limits.detail_bytes;
         let mut checker = Checker {
             budget,
@@ -1089,6 +1099,7 @@ impl<'a> Structure<'a> {
             number_work: (!sample)
                 .then(|| crate::NumberWork::from_remaining(catalogue.numeric_remaining)),
             alternative: None,
+            sdf_type_name_findings,
         };
         if numeric_enabled {
             checker.result.numeric = crate::proof::Scope::default();
@@ -1147,6 +1158,40 @@ impl<'a> Structure<'a> {
         checker.result.set_aside |= std::mem::take(&mut checker.budget.set_aside);
         *self = checker.result;
     }
+
+    fn sdf_type_name_findings(
+        &self,
+        budget: &mut crate::allowance::OperationBudget,
+    ) -> Vec<(u32, usize, usize)> {
+        if !charge_exact(&mut budget.work, self.findings.len()) {
+            return Vec::new();
+        }
+        let names = || {
+            self.findings.iter().enumerate().filter(|(_, finding)| {
+                matches!(finding.rule, Rule::SdfTypeNameSyntax) && finding.effective.is_none()
+            })
+        };
+        let count = names().count();
+        if count == 0
+            || !charge_exact(
+                &mut budget.allocation,
+                count * std::mem::size_of::<(u32, usize, usize)>(),
+            )
+            || !charge_exact(
+                &mut budget.work,
+                self.findings.len() + count * (count.ilog2() as usize + 1),
+            )
+        {
+            return Vec::new();
+        }
+        let mut entries = Vec::with_capacity(count);
+        entries
+            .extend(names().map(|(index, finding)| {
+                (finding.json.source_id().get(), finding.json.node, index)
+            }));
+        entries.sort_unstable();
+        entries
+    }
 }
 struct Checker<'a, 'view, 'run> {
     // Nested assessment uses the original allowance; nodes and references stay
@@ -1169,6 +1214,8 @@ struct Checker<'a, 'view, 'run> {
     roles: Vec<u64>,
     number_work: Option<crate::NumberWork>,
     alternative: Option<crate::AlternativeId<'a>>,
+    // Source diagnostics eligible to gain an effective location during replay.
+    sdf_type_name_findings: Vec<(u32, usize, usize)>,
 }
 impl<'a, 'view> Checker<'a, 'view, '_> {
     fn defer_consistency(&mut self) {
@@ -1606,7 +1653,7 @@ impl<'a, 'view> Checker<'a, 'view, '_> {
             self.check_consistency(json);
         }
         if json.unavailable() {
-            self.mapping_unfinished(json);
+            self.mapping_unfinished(json, role);
             self.coverage_unknown(role);
             if self.consistency_enabled && role == Role::DirectItem {
                 self.defer_consistency();
@@ -1737,7 +1784,7 @@ impl<'a, 'view> Checker<'a, 'view, '_> {
             );
         }
         if unknown_keys {
-            self.mapping_unfinished(json);
+            self.mapping_unfinished(json, role);
             self.coverage_unknown(role);
             self.result.numeric.unknown |= self.numeric_enabled && role != Role::Information;
             if self.result.pattern.enabled
@@ -1805,8 +1852,8 @@ impl<'a, 'view> Checker<'a, 'view, '_> {
             let Some(key) = child.member_name().present() else {
                 continue;
             };
-            if self.observes_mapping(key, role) {
-                if !self.protocol_mapping(child, role) {
+            if let Some(complete) = self.mapping_field(child, key, role) {
+                if !complete {
                     return false;
                 }
                 continue;
@@ -1884,6 +1931,9 @@ impl<'a, 'view> Checker<'a, 'view, '_> {
             }
             self.skip_local =
                 skip_map || reliable_quality_member && self.quality_replay_proof(json, child, role);
+            if self.skip_local && reliable_quality_member && key == "sdfType" {
+                self.locate_replayed_sdf_type_name(child);
+            }
             if !self.skip_local
                 && reliable_quality_member
                 && !self.vocabulary(child, key, role, object)
@@ -2101,6 +2151,23 @@ impl<'a, 'view> Checker<'a, 'view, '_> {
             && let Some(mask) = self.roles.get_mut(source.node)
         {
             *mask |= role.mask() << Role::QUALITY_SHIFT;
+        }
+    }
+    fn locate_replayed_sdf_type_name(&mut self, view: CheckView<'a, 'view>) {
+        let entries = &self.sdf_type_name_findings;
+        if entries.is_empty()
+            || !charge_exact(&mut self.budget.work, entries.len().ilog2() as usize + 1)
+        {
+            return;
+        }
+        let source = view.source();
+        if let Ok(index) = entries.binary_search_by_key(
+            &(source.source_id().get(), source.node),
+            |&(id, node, _)| (id, node),
+        ) {
+            self.result.findings[entries[index].2]
+                .effective
+                .get_or_insert_with(|| view.effective().expect("effective replay location"));
         }
     }
     fn quality_replay_proof(
@@ -2368,7 +2435,7 @@ impl<'a, 'view> Checker<'a, 'view, '_> {
                 || model.nodes[node].donor_unavailable.is_some()
                 || model.nodes[node].meaning_unavailable.is_some())
         {
-            self.mapping_unfinished(group);
+            self.mapping_unfinished(group, role);
             self.coverage_unknown(role);
             self.result.advisory.unknown = true;
             self.result.numeric.unknown |= self.numeric_enabled;
@@ -2397,7 +2464,7 @@ impl<'a, 'view> Checker<'a, 'view, '_> {
         }
         for definition in group.children() {
             if definition.unavailable() {
-                self.mapping_unfinished(definition);
+                self.mapping_unfinished(definition, role);
                 self.coverage_unknown(role);
                 self.defer_consistency();
                 if self.result.pattern.enabled {
