@@ -45,9 +45,9 @@ fn model_scalar_completion_agrees_in_library_json_human_and_initial_scope() {
                 let text = String::from_utf8(output.stdout).unwrap();
                 assert!(text.contains("Complete: true"));
                 assert!(text.contains(if assessment == "full-baseline" {
-                    "Broader RFC coverage: complete"
+                    "Recorded RFC 9880 model coverage: complete"
                 } else {
-                    "Broader RFC coverage: partial"
+                    "Recorded RFC 9880 model coverage: partial"
                 }));
             }
         }

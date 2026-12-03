@@ -211,7 +211,7 @@ pub(super) fn to_human(result: &EditResult, style: crate::HumanStyle) -> String 
     text.gap();
     text.heading("Details:");
     text.push('\n');
-    text.label("Broader RFC coverage:");
+    text.label("Recorded RFC 9880 model coverage:");
     text.push_str(" partial\n");
     text.muted_line(&format!(
         "Substitution: source {} with generated source {}",

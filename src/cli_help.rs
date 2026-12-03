@@ -69,15 +69,15 @@ const COMMANDS: &[CommandHelp] = &[
         options: &[
             (
                 "--assessment PROFILE",
-                "Choose checks (default: initial-v1). Profiles are initial-v1,\nexpanded-numeric-v1, expanded-consistency-v1 and full-baseline.",
+                "Choose checks (default: initial-v1). Profiles are initial-v1,\nexpanded-numeric-v1, expanded-consistency-v1 and full-baseline.\nFull Baseline requests all 54 recorded RFC 9880 model requirements.",
             ),
             (
                 "--protocol-mapping ble@draft-13",
-                "Also check resolved Bluetooth Low Energy mappings against draft 13.",
+                "Check resolved Bluetooth Low Energy mapping structure against revision 13\nof the SDF Protocol Mapping Internet-Draft.",
             ),
             (
                 "--root INPUT",
-                "Check this model and its needed dependencies. Repeat for several roots.\nWithout --root, check every supplied model.",
+                "Check this root document and the dependency content it uses. Repeat for more\nroots. Omit --root to check every supplied document independently.",
             ),
             (
                 "--format human|json|sarif",
@@ -228,7 +228,7 @@ const COMMANDS: &[CommandHelp] = &[
     },
     CommandHelp {
         name: "scim",
-        summary: "Check SCIM Device links against supplied SDF models.",
+        summary: "Resolve SDF model references in a SCIM Device export.",
         usage: &["scim --edition draft-13 --device FILE [--format human|json] MODEL..."],
         examples: &[(
             "Check a Device export against its model files",
@@ -237,7 +237,7 @@ const COMMANDS: &[CommandHelp] = &[
         options: &[
             (
                 "--edition draft-13",
-                "Select the SCIM SDF extension edition.",
+                "Use the SCIM extension from Section 5 of the SDF Protocol Mapping\nInternet-Draft, revision 13.",
             ),
             ("--device FILE", "Read one local SCIM Device JSON file."),
             (
@@ -245,7 +245,7 @@ const COMMANDS: &[CommandHelp] = &[
                 "Choose the report format (default: human).",
             ),
         ],
-        notes: "Supply at least one local model file. Links are checked offline and their values\nare omitted from the report.",
+        notes: "Supply at least one local SDF document. Esdieff resolves model references\noffline and omits their values from the report.",
     },
     CommandHelp {
         name: "diff",

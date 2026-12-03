@@ -45,7 +45,7 @@ fn compound_model_meaning_has_consistent_json_and_human_completion() {
         } else {
             let text = String::from_utf8(output.stdout).unwrap();
             assert!(text.contains("Complete: true"));
-            assert!(text.contains("Broader RFC coverage: complete"));
+            assert!(text.contains("Recorded RFC 9880 model coverage: complete"));
         }
     }
 }

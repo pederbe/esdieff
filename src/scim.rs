@@ -1,4 +1,4 @@
-//! Offline SCIM Device associations from SDF Protocol Mapping draft -13, Section 5.
+//! Offline SCIM Device model references from SDF Protocol Mapping, revision 13, Section 5.
 mod report;
 
 use crate::effective::{GlobalCoordinate, ScimResolver};
@@ -30,6 +30,12 @@ impl ScimEdition {
             Self::Draft13 => "draft-13",
         }
     }
+
+    fn document_revision(self) -> &'static str {
+        match self {
+            Self::Draft13 => "SDF Protocol Mapping, revision 13",
+        }
+    }
 }
 
 impl FromStr for ScimEdition {
@@ -48,7 +54,7 @@ enum Input<'a> {
     File(&'a Path),
 }
 
-/// Check the SDF links in one SCIM Device representation.
+/// Check the SDF model references in one SCIM Device representation.
 pub struct ScimRequest<'a> {
     edition: ScimEdition,
     input: Input<'a>,
@@ -303,7 +309,7 @@ impl ScimResult<'_> {
 }
 
 impl Catalogue {
-    /// Resolve the Device's SDF links in the effective models of this supplied Catalogue.
+    /// Resolve the Device's SDF model references in this catalogue's effective models.
     /// No link is fetched, and no unrelated model assessment is requested.
     pub fn check_scim(&self, request: ScimRequest<'_>) -> Result<ScimResult<'_>, &'static str> {
         if !self.sources().any(|source| source.role().is_model()) {
@@ -603,7 +609,7 @@ fn link_list<'a>(
     else {
         return Err(unavailable(
             format!("{extension_pointer}/sdf"),
-            "The SDF link list is absent",
+            "The sdf attribute with SDF model references is absent",
         ));
     };
     let pointer = format!("{extension_pointer}/{key}");
@@ -611,9 +617,12 @@ fn link_list<'a>(
         JsonKind::Array if json.children().next().is_some() => Ok(Some(LinkList { json, pointer })),
         JsonKind::Array | JsonKind::Null => Err(unavailable(
             pointer,
-            "The SDF link list is empty or unassigned",
+            "The sdf attribute with SDF model references is empty or unassigned",
         )),
-        _ => Err(invalid(pointer, "Expected an array of SDF link strings")),
+        _ => Err(invalid(
+            pointer,
+            "Expected an array of SDF model reference strings",
+        )),
     }
 }
 
@@ -625,20 +634,24 @@ fn check_link(
     use ScimStatus::*;
     let decision = |status, code, message| ScimEntry::new(String::new(), status, code, message);
     if link.kind() != JsonKind::String {
-        return decision(Invalid, "scim.link_type", "Expected an SDF link URI string");
+        return decision(
+            Invalid,
+            "scim.link_type",
+            "Expected an SDF model reference as a URI string",
+        );
     }
     let Some(text) = link.text().present() else {
         return decision(
             Unavailable,
             "input.unicode_unavailable",
-            "Cannot decode the SDF link as Unicode text",
+            "Cannot decode the SDF model reference as Unicode text",
         );
     };
     let limit = || {
         decision(
             Limited,
             "operation.limit",
-            "SDF link check exceeded a size, work or storage limit",
+            "SDF model reference check exceeded a size, work or storage limit",
         )
     };
     if !resolver.charge(8 * text.len() + 1, 0) {
@@ -646,13 +659,17 @@ fn check_link(
     }
     let absolute = valid_uri(text);
     if !absolute && !valid_relative_reference(text) {
-        return decision(Invalid, "scim.link_uri", "Malformed SDF link URI");
+        return decision(
+            Invalid,
+            "scim.link_uri",
+            "Malformed URI in the SDF model reference",
+        );
     }
     let Some((namespace, fragment)) = text.split_once('#') else {
         return decision(
             Unsupported,
             "scim.fragment_unsupported",
-            "An SDF link needs a JSON Pointer fragment",
+            "An SDF model reference needs a JSON Pointer fragment",
         );
     };
     if !fragment.starts_with('/')
@@ -663,7 +680,7 @@ fn check_link(
         return decision(
             Unsupported,
             "scim.fragment_unsupported",
-            "The SDF link fragment does not select a JSON Pointer",
+            "The SDF model reference fragment does not select a JSON Pointer",
         );
     }
     if !resolver.charge(4 * fragment.len() + 1, fragment.len()) {
@@ -691,7 +708,7 @@ fn check_link(
         return decision(
             Unsupported,
             "scim.namespace_unsupported",
-            "An SDF link needs an absolute namespace URI",
+            "An SDF model reference needs an absolute namespace URI",
         );
     }
 
@@ -701,7 +718,7 @@ fn check_link(
             decision(
                 Matched,
                 "scim.target_matched",
-                "Matched a supplied Thing or Object",
+                "Matched a supplied sdfThing or sdfObject definition",
             ),
             ModelEvidence::Target(ScimTarget { root, pointer }),
         ),

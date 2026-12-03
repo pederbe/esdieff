@@ -36,7 +36,9 @@ fn author_style_is_explicit_and_leaves_names_and_unrequested_checking_plain() {
         "\x1b[38;2;112;120;140mFidelity:\x1b[0m \x1b[1;38;2;90;247;142mestablished\x1b[0m"
     ));
     assert!(styled.contains("\x1b[38;2;112;120;140mChecking:\x1b[0m not requested"));
-    assert!(styled.contains("\x1b[38;2;112;120;140mBroader RFC coverage:\x1b[0m partial\n"));
+    assert!(
+        styled.contains("\x1b[38;2;112;120;140mRecorded RFC 9880 model coverage:\x1b[0m partial\n")
+    );
     assert!(!styled.contains("✗ failed"));
     assert!(!ordinary.contains('\x1b'));
 }

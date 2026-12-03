@@ -24,19 +24,22 @@ need continued support for the older edition. For exact historical replay,
 keep the Esdieff release as well as the edition, check plan and supplied
 documents.
 
-## Protocol Mapping draft 12 to 13
+<a id="protocol-mapping-draft-12-to-13"></a>
 
-Reviewed 3 December 2026 against [draft 12](https://www.ietf.org/archive/id/draft-ietf-asdf-sdf-protocol-mapping-12.html),
-[draft 13](https://www.ietf.org/archive/id/draft-ietf-asdf-sdf-protocol-mapping-13.html)
+## SDF Protocol Mapping revisions 12 and 13
+
+Reviewed the SDF Protocol Mapping Internet-Draft on 3 December 2026 against
+[revision 12](https://www.ietf.org/archive/id/draft-ietf-asdf-sdf-protocol-mapping-12.html),
+[revision 13](https://www.ietf.org/archive/id/draft-ietf-asdf-sdf-protocol-mapping-13.html)
 and the [document history](https://datatracker.ietf.org/doc/draft-ietf-asdf-sdf-protocol-mapping/history/).
 
-- Section 3 of draft 13 explicitly allows several protocol entries on an
-  affordance and advises skipping unsupported protocols. Appendix B replaces
+- Section 3 of revision 13 explicitly allows several protocol entries in one
+  `sdfProtocolMap` and advises skipping unsupported protocols. Appendix B replaces
   the exclusive alternatives for Property and Event protocol maps with
   separate entries in one object. Esdieff checks the BLE entry and leaves its
   siblings outside the BLE result.
 - Section 3.2 and Figure 14 continue to apply composition before checking the
-  map. Draft 13 explains the same Zigbee example's decimal identifiers. The
+  map. Revision 13 explains the same Zigbee example's decimal identifiers. The
   BLE CDDL and Property and Event examples in Section 4.1 retain their
   structure even though the Bluetooth Core reference moves from 5.3 to 7.0.
   Zigbee Event prose also clarifies which fields are optional. That falls
@@ -50,5 +53,5 @@ Adopt `ble@draft-13` for opt-in structural checks on resolved Properties
 and Events in direct checks and saved plans. The IANA registry and BLE entry
 are still proposed by the draft. Revisit stable registered support once the
 specification is approved or published, `ble` is registered and recurring
-model use establishes the need. Skip a separate draft-12 selector because
-Esdieff did not offer one and draft 13 preserves the BLE mapping shapes.
+model use establishes the need. Revision 13 preserves the BLE mapping shapes,
+so the implementation starts with a single selector for revision 13.

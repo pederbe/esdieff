@@ -410,7 +410,11 @@ fn full_broader_completion_is_model_work_with_independent_errors() {
                     esdieff::Disposition::Passed
                 }
             );
-            assert!(report.to_human().contains("Broader RFC coverage: complete"));
+            assert!(
+                report
+                    .to_human()
+                    .contains("Recorded RFC 9880 model coverage: complete")
+            );
             if terse {
                 assert!(wire["coverage"].get("requirements").is_none());
             }
@@ -511,7 +515,11 @@ fn broader_state_preserves_strict_warning_and_other_operation_meanings() {
         );
         assert!(wire["coverage"]["broader"]["inventory"].is_null());
         assert!(wire["coverage"]["broader"]["omitted_areas"].is_array());
-        assert!(report.to_human().contains("Broader RFC coverage: partial"));
+        assert!(
+            report
+                .to_human()
+                .contains("Recorded RFC 9880 model coverage: partial")
+        );
     }
     let report = catalogue
         .inspect(esdieff::InspectRequest::new(

@@ -114,7 +114,7 @@ fn full_completed_model_has_matching_cli_presentations_and_disposition() {
             } else {
                 let human = String::from_utf8(output.stdout).unwrap();
                 assert!(human.contains("Complete: true"));
-                assert!(human.contains("Broader RFC coverage: complete"));
+                assert!(human.contains("Recorded RFC 9880 model coverage: complete"));
             }
         }
     }
@@ -166,7 +166,7 @@ fn cli() {
     assert_eq!(device_human.status.code(), device.status.code());
     let device_human = String::from_utf8(device_human.stdout).unwrap();
     assert!(device_human.contains("Complete: true"));
-    assert!(device_human.contains("Broader RFC coverage: partial"));
+    assert!(device_human.contains("Recorded RFC 9880 model coverage: partial"));
     let selected = run(
         binary,
         &[

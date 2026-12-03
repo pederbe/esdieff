@@ -133,7 +133,7 @@ Full reserves 171 additional report bytes for pattern syntax above the existing 
 
 Each model requirement joins its occurrences using undetermined before unassessed, assessed, then not applicable. Its owning area joins requirements once; the separate advisory area retains its existing meaning. Definite errors are assessed work. Full `incomplete_checks` counts unfinished areas among 13, while optional requirement aggregates count unfinished requirements among 54. They are never summed together. Historical Full reports with null inventory and `coverage.inventory_unavailable` remain interpretable as unknown membership, never an empty inventory.
 
-Full broader coverage names `rfc9880.model/1` with available membership. Its state is complete exactly when those54 model obligations are all assessed or not applicable; otherwise it is partial. The separate advisory area still contributes to the13-area requested outcome. Thus a model-complete report may have an incomplete requested outcome if only advice is unfinished. Completed model work can contain errors and a failed disposition; complete never means valid, universally supported or successful sample/device/protocol behavior. Full omits the optional broader omitted_areas list; absence does not establish completion. Other operations retain their partial/unavailable broader representation. Human and JSON presentations use the same state calculation.
+The human report labels `coverage.broader` as **Recorded RFC 9880 model coverage**. For a Full Baseline model check, this names `rfc9880.model/1` and is complete when all 54 recorded base-model obligations are assessed or not applicable. Any unassessed or undetermined obligation leaves it partial. The advisory area contributes separately to the 13-area requested outcome, so unfinished advice can leave the request incomplete even when model coverage is complete. A complete assessment can also contain errors and have a failed verdict. Full omits the optional `omitted_areas` list, so read the state directly. Other operations report partial or unavailable broader coverage. Human and JSON presentations use the same state calculation.
 
 Reports identify requested inventory, completion within it, and broader coverage separately. Coverage statuses are `assessed`, `not_applicable`, `unassessed`, or `undetermined`; assessed includes findings and does not mean satisfied. Unsupported applicable requested work is incomplete. Excluded initial work is outside that request and appears in broader coverage; it does not alone make the initial incomplete. Adding checks to meet existing inventory obligations is implementation progress. Enlarging membership, guards or semantic scope requires a new assessment/requirement identity. A bug fix may change a result for unchanged input while preserving the advertised meaning; it cannot silently redefine the meaning to match new behavior.
 
@@ -324,22 +324,23 @@ Report wire types are explicit DTOs, independent of Rust struct layout/private g
 
 `Catalogue::check_scim(ScimRequest::new(ScimEdition::Draft13, device_bytes))`
 and [`esdieff scim`](command-line.md#scim) check Section 5 of
-[SDF Protocol Mapping draft 13](https://www.ietf.org/archive/id/draft-ietf-asdf-sdf-protocol-mapping-13.html#section-5)
+[SDF Protocol Mapping Internet-Draft, revision 13](https://www.ietf.org/archive/id/draft-ietf-asdf-sdf-protocol-mapping-13.html#section-5)
 with the core Device schema from [RFC 9944](https://www.rfc-editor.org/rfc/rfc9944.html#section-3).
 The selected edition applies to the SCIM association only. The draft's Device
-example is exercised with local models for its Thing and Object links.
+example uses [SCIM Device model references](../GLOSSARY.md#draft-extension-vocabulary)
+to an `sdfThing` and an `sdfObject` in local SDF documents.
 
 The JSON envelope has `schema: "esdieff.report"`, `version: "1.5"` and
 `operation: "scim"`. `request.scim` has `contract: "esdieff.scim/1"`,
 `edition: "draft-13"` and `device`, the ID of the `device` row in `sources`.
 `request.scope.kind` is `scim_association`. The Device row carries acquisition
-and decode status. Paths, Device attribute values and link URIs are omitted
+and decode status. Paths, Device attribute values and model reference URIs are omitted
 from Device details. Model coordinates use the ordinary effective location
 format. `baseline.extensions` identifies the recorded draft.
 
 `result.kind` is `scim`. `result.links` holds the authoritative `total`,
 `matched`, `invalid` and `undetermined` counts. A known array contributes
-one link per item, including repeated links and nonstring items. Each retained
+one reference check per item, including repeated references and nonstring items. Each retained
 `result.entries` row contains:
 
 | Field | Meaning |
@@ -373,7 +374,8 @@ match from being unique.
 ## BLE mapping checks
 
 `--protocol-mapping ble@draft-13` or the equivalent Rust request adds the
-BLE structural rules from [SDF Protocol Mapping draft 13](https://www.ietf.org/archive/id/draft-ietf-asdf-sdf-protocol-mapping-13.html#appendix-A).
+BLE structural rules from [SDF Protocol Mapping Internet-Draft, revision 13,
+Appendix A](https://www.ietf.org/archive/id/draft-ietf-asdf-sdf-protocol-mapping-13.html#appendix-A).
 
 ```rust
 use esdieff::{Catalogue, CheckRequest, ProtocolMapping, Report};

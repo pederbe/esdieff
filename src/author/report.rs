@@ -279,7 +279,7 @@ pub(super) fn to_human(result: &AuthorResult, style: HumanStyle) -> String {
     text.gap();
     text.heading("Details:");
     text.push('\n');
-    text.label("Broader RFC coverage:");
+    text.label("Recorded RFC 9880 model coverage:");
     text.push_str(" partial\n");
     text.muted_line("Baseline: rfc9880/base-1");
     text.muted_line(&format!(

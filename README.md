@@ -77,7 +77,7 @@ esdieff check thermostat.sdf.json
 ```
 
 Check a model that uses definitions from other files. Supply every file and
-name the model to check with `--root`.
+select its root document with `--root`.
 
 ```sh
 esdieff check --root device.sdf.json device.sdf.json types.sdf.json
@@ -102,7 +102,7 @@ esdieff sample --document thermostat.sdf.json --kind property \
     --sample too-hot.json thermostat.sdf.json
 ```
 
-Compare two revisions and see which changes break the apps using the device.
+Compare two model revisions and see which changes break the apps using the device.
 
 ```sh
 esdieff diff --old v1/thermostat.sdf.json --new v2/thermostat.sdf.json
@@ -114,8 +114,10 @@ Check every model in a directory from a script or CI job.
 esdieff check --directory models --recursive --strict-warnings
 ```
 
-Check the SDF links in a [SCIM Device export](https://esdieff.com/docs/command-line#scim)
-against local model files.
+You can also check [SDF model references in a
+SCIM Device export](docs/command-line.md#scim) or use `--protocol-mapping ble@draft-13`
+to check [Bluetooth Low Energy mapping structure](docs/guides/inspect-and-check.md#check-bluetooth-low-energy-mappings).
+Both use rules from [revision 13 of the SDF Protocol Mapping Internet-Draft](https://www.ietf.org/archive/id/draft-ietf-asdf-sdf-protocol-mapping-13.html).
 
 Commands exit with status 0 when the work passed, 1 when a finding failed it,
 2 for an invalid invocation, 3 when some work could not be settled, such as a
@@ -124,9 +126,8 @@ the report. A CI step therefore fails on anything but a pass.
 
 | Option | What it does |
 | --- | --- |
-| `--root INPUT` | Check this model and the supplied definitions it needs |
-| `--assessment full-baseline` | Check every model requirement Esdieff records from RFC 9880 |
-| `--protocol-mapping ble@draft-13` | Check resolved Bluetooth Low Energy mapping structure against Protocol Mapping draft 13 |
+| `--root INPUT` | Check the selected root document and the dependency content it uses |
+| `--assessment full-baseline` | Request assessment of all 54 recorded RFC 9880 model requirements |
 | `--strict-warnings` | Fail the check on warnings too |
 | `--directory DIR` | Check every file ending in `.sdf.json` in a directory, and with `--recursive` in its subdirectories |
 | `--format json` | Write a JSON report for scripts |

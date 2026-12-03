@@ -19,7 +19,7 @@ Selected property in model 1 at "/sdfObject/Thermostat/sdfProperty/targetTempera
 <span class="m">Complete:</span> true
 <span class="m">Errors:</span> 0 · <span class="m">warnings:</span> 0 · <span class="m">notices:</span> 0 · <span class="m">incomplete checks:</span> 0
 <span class="m">Scope:</span> selected
-<span class="m">Broader RFC coverage:</span> partial
+<span class="m">Recorded RFC 9880 model coverage:</span> partial
 ...
 </code></pre>
 
@@ -34,7 +34,7 @@ Selected property in model 1 at "/sdfObject/Thermostat/sdfProperty/targetTempera
 <span class="m">Complete:</span> true
 <span class="m">Errors:</span> <b><span class="r">1</span></b> · <span class="m">warnings:</span> 0 · <span class="m">notices:</span> 0 · <span class="m">incomplete checks:</span> 0
 <span class="m">Scope:</span> selected
-<span class="m">Broader RFC coverage:</span> partial
+<span class="m">Recorded RFC 9880 model coverage:</span> partial
 
 <b><span class="r">✗ error</span></b> sample.bound: Sample violates an exact numerical bound
 <span class="m">Input:</span> "too-hot.json" (source 2)

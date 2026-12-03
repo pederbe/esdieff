@@ -123,7 +123,7 @@ fn named_catalogue_check_preserves_native_result_and_input() {
     assert_eq!(human.status.code(), Some(0));
     let human = String::from_utf8(human.stdout).unwrap();
     assert!(human.contains("catalogue"));
-    assert!(human.contains("Broader RFC coverage: partial"));
+    assert!(human.contains("Recorded RFC 9880 model coverage: partial"));
 }
 
 #[test]
@@ -1317,9 +1317,12 @@ fn native_truncation_and_outer_omission_keep_later_failures_and_all_case_counts(
     assert!(last.contains("Root: \"unresolved\" (source 2)\n"));
     assert!(last.contains("Warning policy: ordinary\n"));
     assert!(last.contains("Requested coverage (assessment_area): total 8"));
-    assert!(last.contains("Broader RFC coverage: partial\n"));
+    assert!(last.contains("Recorded RFC 9880 model coverage: partial\n"));
     let summary = human.split_once("\nDetails:\n").unwrap().0;
-    assert!(summary.contains("Protocol mapping ble@draft-13 (selected): failed, complete: false"));
+    assert!(summary.contains(concat!(
+        "BLE mapping: SDF Protocol Mapping Internet-Draft, revision 13 ",
+        "(ble@draft-13), selected, failed, complete: false"
+    )));
     assert!(
         summary.contains("Warnings caused this case to fail because strict_warnings is enabled.")
     );

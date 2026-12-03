@@ -55,7 +55,7 @@ fn nullable_formatted_capability_completes_full_cli_without_operand_consultation
                 assert!(
                     String::from_utf8(output.stdout)
                         .unwrap()
-                        .contains("Broader RFC coverage: complete")
+                        .contains("Recorded RFC 9880 model coverage: complete")
                 );
             }
         }
@@ -109,9 +109,9 @@ fn known_model_meaning_agrees_across_cli_formats_and_preserves_initial_scope() {
                 let text = String::from_utf8(output.stdout).unwrap();
                 assert!(text.contains("Complete: true"));
                 assert!(text.contains(if assessment == "full-baseline" {
-                    "Broader RFC coverage: complete"
+                    "Recorded RFC 9880 model coverage: complete"
                 } else {
-                    "Broader RFC coverage: partial"
+                    "Recorded RFC 9880 model coverage: partial"
                 }));
             }
         }

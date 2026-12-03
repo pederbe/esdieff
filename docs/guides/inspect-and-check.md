@@ -38,7 +38,7 @@ Checking the device on its own cannot finish, because the referenced definition 
 <span class="m">Complete:</span> <b><span class="y">false</span></b>
 <span class="m">Errors:</span> 0 · <span class="m">warnings:</span> 0 · <span class="m">notices:</span> 0 · <span class="m">incomplete checks:</span> <b><span class="y">6</span></b>
 <span class="m">Scope:</span> catalogue
-<span class="m">Broader RFC coverage:</span> partial
+<span class="m">Recorded RFC 9880 model coverage:</span> partial
 <span class="m">Input:</span> "device.sdf.json" (source 1)
 
 <b><span class="y">⚠ incomplete</span></b> reference.unavailable: supplied global target unavailable
@@ -55,14 +55,14 @@ effective 1 "/sdfObject/Sensor/sdfProperty/reading"
 ...
 </code></pre>
 
-The missing target leaves reference resolution unfinished, producing an `undetermined` verdict and exit status 3. This is an Esdieff processing limitation under the supplied catalogue. Supply both files, and select `device.sdf.json` as the **root document** so the requested model check covers that document and its needed dependencies:
+The missing target leaves reference resolution unfinished, producing an `undetermined` verdict and exit status 3. Supply both files and select `device.sdf.json` as the **root document**. The check covers that document and the dependency content it uses:
 
 <pre class="terminal"><code><span class="p">$</span> esdieff check --root device.sdf.json device.sdf.json types.sdf.json
 <b><span class="g">✔ </span></b><b><span class="h">Esdieff:</span></b> <b><span class="g">passed</span></b>
 <span class="m">Complete:</span> true
 <span class="m">Errors:</span> 0 · <span class="m">warnings:</span> 0 · <span class="m">notices:</span> 0 · <span class="m">incomplete checks:</span> 0
 <span class="m">Scope:</span> selected
-<span class="m">Broader RFC coverage:</span> partial
+<span class="m">Recorded RFC 9880 model coverage:</span> partial
 <span class="m">Input:</span> "device.sdf.json" (source 1)
 <span class="m">Diagnostic details omitted:</span> 0
 
@@ -79,39 +79,45 @@ The missing target leaves reference resolution unfinished, producing an `undeter
 <span class="m">Dependency sources: [2]</span>
 </code></pre>
 
-`Scope: selected` with `Dependency sources: [2]` records that `types.sdf.json` was used as a dependency of the root document. Without `--root`, the scope is `catalogue`: every supplied model document, including unused definitions, is assessed under the requested assessment profile. Catalogue scope suits a collection you maintain. Selected-model scope starts from the chosen roots and assesses the dependency content needed for their checks.
+`Scope: selected` with `Dependency sources: [2]` records that `types.sdf.json` supplied content needed by the root document. To check `types.sdf.json` independently, also select it as a root. Omit `--root` to use catalogue scope, which checks every supplied document and its unused definitions.
 
 ## Choose how much to check
 
-`--assessment` selects an **assessment profile**. The default `initial-v1` checks the fundamentals in eight areas, including names, namespaces, composition and parameters. `full-baseline` checks all 13 areas and accounts for all 54 model requirements Esdieff records from RFC 9880, using bundled registry snapshots. Two additional profiles provide focused advice beyond those requirements. `expanded-numeric-v1` finds ranges with no allowed integer or step value. `expanded-consistency-v1` finds a `const` or `default` value that its own description excludes.
+`--assessment` selects an **assessment profile**. The default `initial-v1` checks the fundamentals in eight areas, including names, namespaces, composition and parameters. `full-baseline` requests all 54 recorded RFC 9880 model requirements alongside Esdieff's advisory checks. Two additional profiles provide focused advice. `expanded-numeric-v1` finds ranges with no allowed integer or step value. `expanded-consistency-v1` finds a `const` or `default` value that its own description excludes.
 
 ```sh
 esdieff check --assessment full-baseline --root device.sdf.json device.sdf.json types.sdf.json
 ```
 
-Every model-check report names its inventory and counts assessed, not applicable, unassessed and undetermined areas. Read those counts with the verdict to see what the requested assessment established. `--strict-warnings` makes warnings fail the check too, which is useful when CI should reject warning advice. The [model meaning contract](../model-meaning-contract.md) and the [assessment inventory](../model-assessment-inventory.md) describe each area.
+Every model-check report names its inventory and counts assessed, not applicable, unassessed and undetermined areas. `Recorded RFC 9880 model coverage: complete` means every requirement in the recorded model inventory was assessed or found not applicable. A completed assessment can still find errors. Read the verdict to tell whether the check passed. `--strict-warnings` makes warnings fail the check too, which is useful when CI should reject warning advice. The [model meaning contract](../model-meaning-contract.md) and the [assessment inventory](../model-assessment-inventory.md) describe each area.
 
 ## Check Bluetooth Low Energy mappings
 
 Add `--protocol-mapping ble@draft-13` to check the Bluetooth Low Energy (BLE)
 mapping structure on resolved Properties and Events in your SDF documents.
-The assessment uses [SDF Protocol Mapping draft 13](https://www.ietf.org/archive/id/draft-ietf-asdf-sdf-protocol-mapping-13.html#section-4.1).
+The assessment uses [SDF Protocol Mapping Internet-Draft, revision 13,
+Section 4.1](https://www.ietf.org/archive/id/draft-ietf-asdf-sdf-protocol-mapping-13.html#section-4.1).
 
 ```sh
 esdieff check --protocol-mapping ble@draft-13 model.sdf.json
 ```
 
-The report names the edition and says whether the BLE check passed, failed,
-could not finish, or found zero applicable mappings. A missing characteristic
-ID points to its effective position and where you can edit the source. When a
-merge patch removed the ID, that location is the authored `null`.
+The report names the Internet-Draft and revision. The BLE result is `not_applicable`
+when the check finds zero applicable mappings and finishes checking its scope.
+A BLE failure can still have unfinished work. An unsupported critical feature
+can leave the BLE result undetermined.
+A missing characteristic ID points to its effective position and where you can
+edit the source. When a merge patch removed the ID, that location is the authored
+`null`.
 
 The mapping check follows the model check's scope. It includes every definition
 in the selected roots, including unused reusable definitions. An external
 document can provide inherited content. To check its own definitions
 independently, also select it as a root or check the whole catalogue.
-Other protocols are skipped. The result covers the structure of the model's
-mapping, leaving device and network testing to other tools.
+The BLE check skips other protocol entries. Full Baseline can still report
+undetermined meaning for an unsupported mapping such as Zigbee even when the
+BLE check passes. The BLE result covers mapping structure. Device and network
+testing answer separate questions.
 
 ## Read findings and locations
 
@@ -122,7 +128,7 @@ A finding has a condition code, a message and any available locations. To follow
 <span class="m">Complete:</span> true
 <span class="m">Errors:</span> <b><span class="r">1</span></b> · <span class="m">warnings:</span> 0 · <span class="m">notices:</span> 0 · <span class="m">incomplete checks:</span> 0
 <span class="m">Scope:</span> catalogue
-<span class="m">Broader RFC coverage:</span> partial
+<span class="m">Recorded RFC 9880 model coverage:</span> partial
 <span class="m">Input:</span> "draft/unfinished.sdf.json" (source 1)
 
 <b><span class="r">✗ error</span></b> data.string: A textual data quality must contain a string
@@ -148,7 +154,7 @@ Inspection completion concerns the selected view. Run `esdieff check` to request
 <span class="m">Complete:</span> true
 <span class="m">Errors:</span> 0 · <span class="m">warnings:</span> 0 · <span class="m">notices:</span> 0 · <span class="m">incomplete checks:</span> 0
 <span class="m">Scope:</span> selected
-<span class="m">Broader RFC coverage:</span> partial
+<span class="m">Recorded RFC 9880 model coverage:</span> partial
 <span class="m">Input:</span> "thermostat.sdf.json" (source 1)
 
 <b><span class="h">Inspection</span></b> effective at "/sdfObject/Thermostat/sdfProperty/targetTemperature":
@@ -177,7 +183,7 @@ The `Sensor` grouping's `reading` Property obtains its data qualities from the o
 <span class="m">Complete:</span> true
 <span class="m">Errors:</span> 0 · <span class="m">warnings:</span> 0 · <span class="m">notices:</span> 0 · <span class="m">incomplete checks:</span> 0
 <span class="m">Scope:</span> selected
-<span class="m">Broader RFC coverage:</span> partial
+<span class="m">Recorded RFC 9880 model coverage:</span> partial
 <span class="m">Input:</span> "device.sdf.json" (source 1)
 
 <b><span class="h">Inspection</span></b> effective at "/sdfObject/Sensor/sdfProperty/reading":
@@ -202,7 +208,7 @@ For a reusable sdfData definition, save [count.sdf.json](https://github.com/pede
 <span class="m">Complete:</span> true
 <span class="m">Errors:</span> 0 · <span class="m">warnings:</span> 0 · <span class="m">notices:</span> 0 · <span class="m">incomplete checks:</span> 0
 <span class="m">Scope:</span> selected
-<span class="m">Broader RFC coverage:</span> partial
+<span class="m">Recorded RFC 9880 model coverage:</span> partial
 <span class="m">Input:</span> "count.sdf.json" (source 1)
 
 <b><span class="h">Inspection</span></b> effective at "/sdfData/Count":
@@ -227,7 +233,7 @@ A finding's source location is a pointer you can inspect directly. Take the draf
 <span class="m">Complete:</span> true
 <span class="m">Errors:</span> 0 · <span class="m">warnings:</span> 0 · <span class="m">notices:</span> 0 · <span class="m">incomplete checks:</span> 0
 <span class="m">Scope:</span> selected
-<span class="m">Broader RFC coverage:</span> partial
+<span class="m">Recorded RFC 9880 model coverage:</span> partial
 <span class="m">Input:</span> "draft/unfinished.sdf.json" (source 1)
 
 <b><span class="h">Inspection</span></b> source at "/sdfData/Unfinished":

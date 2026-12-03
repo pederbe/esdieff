@@ -2,7 +2,7 @@
 
 Context definitions describe non-interactive metadata, such as serial numbers, installation locations and calibration offsets. They live under `sdfContext` inside an Object or Thing. A temperature reading that a client reads or observes remains a Property.
 
-Esdieff supports checking, composition, inspection, selected-value checking, generation and trace replay from [draft-ietf-asdf-sdf-nonaffordance-06](https://www.ietf.org/archive/id/draft-ietf-asdf-sdf-nonaffordance-06.txt), dated 27 October 2026. This is draft extension support alongside RFC 9880. Reports record the selected revision and its digest, following [ADR 0046: Inline Context draft support](adr/0046-inline-context-draft-support.md) and [ADR 0047: Context reuse with existing composition](adr/0047-context-reuse-with-existing-composition.md).
+Esdieff supports checking, composition, inspection, selected-value checking, generation and trace replay for Context as defined in the [SDF Extension for Non-Affordance Information Internet-Draft, revision 06](https://www.ietf.org/archive/id/draft-ietf-asdf-sdf-nonaffordance-06.txt), dated 27 October 2026. Reports record the exact revision and digest for this extension alongside the RFC 9880 baseline, following [ADR 0046: Inline Context draft support](adr/0046-inline-context-draft-support.md) and [ADR 0047: Context reuse with existing composition](adr/0047-context-reuse-with-existing-composition.md).
 
 ## Check and inspect
 

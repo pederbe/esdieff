@@ -28,10 +28,10 @@ See [supplied source documents](../source-workflow.md).
 
 ## Check and inspect
 
-Choose the check's scope and assessment. The scope is either every supplied
-model document or selected root documents and their needed dependencies. The assessment selects the
-requested rules, from the initial checks to expanded profiles and the full
-recorded model baseline.
+Choose the check's scope and assessment. Catalogue scope checks every supplied
+document independently. Selected scope checks the root documents and the
+dependency content they use. The assessment selects the requested rules, from
+the initial checks to expanded profiles and the full recorded model baseline.
 
 Esdieff assesses source structure, establishes effective definitions and checks
 the meaning it can establish. Findings retain source or effective locations and
@@ -53,14 +53,16 @@ Try [inspect and check a model](inspect-and-check.md). The
 
 ## Compare revisions
 
-Supply the earlier and later revisions. Esdieff matches documents by source key
+Supply the earlier and later model revisions. Esdieff matches documents by source key
 and corresponding definitions by their positions, then compares their effective
 content. A change in a shared definition appears where the interface uses it.
 
-Comparison takes the side of a client built against the earlier model. Client
-writes and action inputs carry data toward the device. Readings, action outputs
-and event outputs carry data toward the client. A change can be safe in one
-direction and breaking in the other.
+By default, comparison takes the perspective of a client built against the
+earlier model. Use `--perspective implementer` to check whether an existing
+implementation of the earlier model still satisfies the later model. For the
+client perspective, writes and action inputs carry data toward the device.
+Readings, action outputs and event outputs carry data toward the client. A
+change can be safe in one direction and breaking in the other.
 
 Each difference is **breaking**, **compatible** or **undetermined**. For example,
 raising a readable temperature's maximum from 30 to 35 allows the device to send

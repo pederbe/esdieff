@@ -1691,9 +1691,11 @@ impl Report<'_> {
         });
         if let Some(mapping) = self.protocol_mapping() {
             output.label("BLE mapping:");
+            let edition = mapping.edition();
             output.push_str(&format!(
-                " {}, {}, {}, checked {}, errors {}, complete {}\n",
-                mapping.edition().as_str(),
+                " {} ({}), {}, {}, checked {}, errors {}, complete {}\n",
+                edition.document_revision(),
+                edition.as_str(),
                 mapping.scope().as_str(),
                 mapping.status().as_str(),
                 mapping.checked(),
@@ -1702,7 +1704,7 @@ impl Report<'_> {
             ));
         }
         // Broader coverage is a scope disclosure, not a finding, so its state stays plain.
-        output.label("Broader RFC coverage:");
+        output.label("Recorded RFC 9880 model coverage:");
         output.push(' ');
         output.push_str(self.broader_state());
         output.push('\n');

@@ -62,7 +62,11 @@ fn outcomes_coverage_and_severities_retain_their_independent_roles() {
             " · \x1b[38;2;112;120;140mwarnings:\x1b[0m \x1b[1;38;2;243;156;18m1\x1b[0m · "
         ));
         assert!(output.contains("\x1b[38;2;112;120;140mErrors:\x1b[0m 0 · "));
-        assert!(output.contains("\x1b[38;2;112;120;140mBroader RFC coverage:\x1b[0m partial\n"));
+        assert!(
+            output.contains(
+                "\x1b[38;2;112;120;140mRecorded RFC 9880 model coverage:\x1b[0m partial\n"
+            )
+        );
         // Request metadata is muted as whole lines, keeping its plain separators.
         assert!(output.contains(concat!(
             "\n\x1b[38;2;112;120;140mBaseline: rfc9880/base-1 (RFC 9880)\x1b[0m\n",

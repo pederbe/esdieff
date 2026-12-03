@@ -781,7 +781,7 @@ fn coverage_context(native: &str) -> Result<String, Error> {
     let broader = native_fields(coverage["broader"].get())?;
     writeln!(
         output,
-        "Broader RFC coverage: {}",
+        "Recorded RFC 9880 model coverage: {}",
         broader["state"].get().trim_matches('"')
     )
     .expect("String write");
@@ -1144,10 +1144,12 @@ pub(crate) fn run(path: &Path, json_output: bool, color: ColorMode) -> Result<u8
                     )
                     .expect("String write");
                     if let Some(mapping) = report.protocol_mapping() {
+                        let edition = mapping.edition();
                         writeln!(
                             case_summaries,
-                            "  Protocol mapping {} ({}): {}, complete: {}, checked: {}, errors: {}",
-                            mapping.edition().as_str(),
+                            "  BLE mapping: {} ({}), {}, {}, complete: {}, checked: {}, errors: {}",
+                            edition.document_revision(),
+                            edition.as_str(),
                             mapping.scope().as_str(),
                             mapping.status().as_str(),
                             mapping.complete(),

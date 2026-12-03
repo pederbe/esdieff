@@ -68,12 +68,12 @@
         title:'Model checking and inspection',
         summary:'The selected scope and assessment determine the requested work. Source structure and effective model meaning are assessed. Errors fail the check, otherwise unfinished work is undetermined, otherwise it passes. Completeness is reported separately. Inspection does not require a passed model check.',
         rows:[
-          [node('scope','Choose scope','All supplied models, or selected roots + dependencies'),node('profile','Choose assessment','Initial · expanded profiles · full baseline')],
+          [node('scope','Choose scope','All supplied documents, or selected roots and the content they use'),node('profile','Choose assessment','Initial · expanded profiles · full baseline')],
           [node('structure','Assess source structure',c==='invalid'?'Example: "type": 7 → data.string error':'JSON · names · definition roles · namespaces',c==='invalid'?'negative':'neutral')],
           [node('effective','Establish effective meaning',c==='missing'?'Needed shared file absent → reference unavailable':'Resolve references · merge refinements · retain source origins',c==='missing'?'unknown':'neutral')],
           [node('meaning','Assess established content','Parameters · relationships · supported model rules')],
           [node('passed','Passed','No failing finding + requested work complete',c==='complete'?'positive':'neutral'),node('failed','Failed','Error, or warning in strict mode',c==='invalid'?'negative':'neutral'),node('unknown','Undetermined','Unfinished work, with no failing finding',c==='missing'?'unknown':'neutral')],
-          [node('report','Report outcome and completeness separately','Requested coverage + broader coverage · conditions · source/effective locations')]
+          [node('report','Report outcome and completeness separately','Requested coverage · RFC 9880 model coverage · findings and locations')]
         ],
         edges:[edge('scope','structure'),edge('profile','structure'),edge('structure','effective'),edge('effective','meaning'),edge('meaning','passed'),edge('meaning','failed'),edge('meaning','unknown'),edge('passed','report'),edge('failed','report'),edge('unknown','report')],
         detail:c==='complete'?'Passed applies to the selected assessment. It does not establish every RFC obligation or device behaviour.':c==='missing'?'Missing dependency: requested meaning remains undetermined. Independent findings can still be reported.':'Invalid definition: a definite error fails the check, even if other requested work remains unfinished.',

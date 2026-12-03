@@ -3,7 +3,8 @@
 ## Context
 
 [An sdfType for Links, revision 02](https://www.ietf.org/archive/id/draft-ietf-asdf-sdftype-link-02.txt),
-`draft-ietf-asdf-sdftype-link-02`, dated 23 June 2026, registers `sdfType: "link"`.
+`draft-ietf-asdf-sdftype-link-02`, dated 23 June 2026, defines `sdfType: "link"`
+and requests IANA registration in Section 5.
 A link value is a JSON object whose members are named after Web Link
 ([RFC 8288](https://www.rfc-editor.org/rfc/rfc8288.html)) target attributes,
 with `href` carrying the target. Its Section 2 says members are strings, while

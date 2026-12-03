@@ -93,7 +93,7 @@ set -o pipefail
 <span class="m">Complete:</span> true
 <span class="m">Errors:</span> <b><span class="r">1</span></b> · <span class="m">warnings:</span> 0 · <span class="m">notices:</span> 0 · <span class="m">incomplete checks:</span> 0
 <span class="m">Scope:</span> catalogue
-<span class="m">Broader RFC coverage:</span> partial
+<span class="m">Recorded RFC 9880 model coverage:</span> partial
 <span class="m">Input:</span> "examples/directory-check/device.sdf.json" (source 1)
 <span class="m">Input:</span> "examples/directory-check/draft/unfinished.sdf.json" (source 2)
 <span class="m">Input:</span> "examples/directory-check/nested/status.sdf.json" (source 3)
