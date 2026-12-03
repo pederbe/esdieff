@@ -2,11 +2,12 @@
 //! Follows ADR 0003: Check findings and completeness,
 //! ADR 0008: Reject the historical Action input quality, and
 //! ADR 0009: Bounded processing and reporting.
-use crate::AssessmentStatus::{Assessed, NotApplicable, Unassessed, Undetermined};
+use crate::AssessmentStatus::{Assessed, NotApplicable, Undetermined};
 use crate::inventory::Requirement;
 use crate::role::{Role, Vocabulary, class};
 use crate::{Catalogue, Class, EffectiveModel, ExactNumber, Field, JsonKind, JsonView, SourceId};
 mod coverage;
+mod protocol_mapping;
 #[derive(Clone, Copy)]
 pub(crate) enum CheckView<'source, 'view> {
     Source(JsonView<'source>),
@@ -98,6 +99,7 @@ impl<'source, 'view> CheckView<'source, 'view> {
 
 #[derive(Clone, Copy)]
 pub(crate) enum Rule {
+    ProtocolMapping(protocol_mapping::Condition),
     Required(crate::RequiredReferenceStatus),
     Pattern(crate::pattern::Condition),
     PatternMeaning(crate::pattern::Condition),
@@ -138,6 +140,7 @@ pub(crate) enum Rule {
     DataNumberUnavailable,
     DataCount,
     DataString,
+    SdfTypeNameSyntax,
     DataBoolean,
     DataEnum,
     DataRequired,
@@ -168,6 +171,7 @@ pub(crate) enum Rule {
 impl Rule {
     pub(crate) fn code(self) -> &'static str {
         match self {
+            Self::ProtocolMapping(condition) => condition.code(),
             Self::ConsistencyExcluded(default) => {
                 if default {
                     "consistency.default_excluded"
@@ -213,6 +217,7 @@ impl Rule {
             Self::DataNumberUnavailable => "data.number_unavailable",
             Self::DataCount => "data.count",
             Self::DataString => "data.string",
+            Self::SdfTypeNameSyntax => "data.sdf_type_name_syntax",
             Self::DataBoolean => "data.boolean",
             Self::DataEnum => "data.enum",
             Self::DataRequired => "data.required",
@@ -243,6 +248,7 @@ impl Rule {
     }
     pub(crate) fn message(self) -> &'static str {
         match self {
+            Self::ProtocolMapping(condition) => condition.message(),
             Self::ConsistencyExcluded(default) => {
                 if default {
                     "The documentary default is excluded by its effective description"
@@ -336,6 +342,9 @@ impl Rule {
                 "A data length or item count must be a nonnegative mathematically integral number"
             }
             Self::DataString => "A textual data quality must contain a string",
+            Self::SdfTypeNameSyntax => {
+                "An sdfType name must start with a lowercase ASCII letter and contain only lowercase ASCII letters, digits or hyphens"
+            }
             Self::DataBoolean => "A data or Property flag must contain a Boolean",
             Self::DataEnum => "enum must contain a nonempty array of strings",
             Self::DataRequired => "Map-data required must contain a nonempty array of strings",
@@ -401,6 +410,7 @@ impl Rule {
     }
     pub(crate) fn citation(self) -> Option<&'static str> {
         match self {
+            Self::ProtocolMapping(_) => Some(protocol_mapping::CITATION),
             Self::Required(crate::RequiredReferenceStatus::UndefinedContext) => {
                 Some("draft-ietf-asdf-sdf-nonaffordance-06 Section 4.2")
             }
@@ -438,6 +448,7 @@ impl Rule {
             Self::DataNumber => Some("RFC 9880 Appendix A and Appendix C.1"),
             Self::DataCount => Some("RFC 9880 Appendix A and Appendix C"),
             Self::DataString => Some("RFC 9880 Appendix A"),
+            Self::SdfTypeNameSyntax => Some("RFC 9880 Section 4.7.1; Appendix A sdftype-name"),
             Self::DataBoolean => Some("RFC 9880 Section 5.2 and Appendix A"),
             Self::DataEnum => Some("RFC 9880 Section 4.7.2 and Appendix A"),
             Self::DataRequired => Some("RFC 9880 Appendix A"),
@@ -475,6 +486,7 @@ impl Rule {
     }
     pub(crate) fn severity(self) -> &'static str {
         match self {
+            Self::ProtocolMapping(condition) => condition.severity(),
             Self::ContextNullableDefault => "incomplete",
             Self::ConsistencyExcluded(_) => "warning",
             Self::Required(
@@ -504,6 +516,7 @@ impl Rule {
     }
     pub(crate) fn basis_kind(self) -> &'static str {
         match self {
+            Self::ProtocolMapping(_) => "interpretation",
             Self::Required(crate::RequiredReferenceStatus::UndefinedContext) => "interpretation",
             Self::ContextPlacement
             | Self::ContextGroupShape
@@ -533,6 +546,7 @@ impl Rule {
     }
     pub(crate) fn basis_id(self) -> Option<&'static str> {
         match self {
+            Self::ProtocolMapping(_) => Some(protocol_mapping::DRAFT),
             Self::Required(crate::RequiredReferenceStatus::UndefinedContext) => {
                 Some(crate::context::DRAFT)
             }
@@ -572,6 +586,12 @@ impl Rule {
             Self::AdvisoryNumericLimit { .. } => Some("advisory-numeric-work"),
             Self::ModifiedLeapSecond => Some(crate::scalar::KNOWLEDGE_ID),
             _ if self.citation().is_none() => Some("source-structural-checking"),
+            _ => None,
+        }
+    }
+    pub(crate) fn effective_trailing_member(self) -> Option<&'static str> {
+        match self {
+            Self::ProtocolMapping(condition) => condition.trailing(),
             _ => None,
         }
     }
@@ -675,6 +695,7 @@ impl ModifiedScope {
 }
 #[derive(Default)]
 pub(crate) struct Structure<'a> {
+    pub(crate) protocol_mapping: Option<crate::ProtocolMappingSummary>,
     pub(crate) context_used: bool,
     /// A checked description names `sdfType: "link"`, under ADR 0060: Link sdfType draft
     /// support.
@@ -879,6 +900,7 @@ impl<'a> Structure<'a> {
         scope: &[SourceId],
         budget: &mut crate::allowance::OperationBudget,
         profile: crate::Assessment,
+        protocol_mapping: Option<crate::ProtocolMappingSummary>,
     ) -> Self {
         let mut storage = catalogue.limits.detail_bytes;
         let mut checker = Checker {
@@ -902,6 +924,7 @@ impl<'a> Structure<'a> {
             alternative: None,
         };
         let enabled = &crate::assessment::profile(profile).enabled;
+        checker.result.protocol_mapping = protocol_mapping;
         checker.result.coverage = crate::inventory::State::start(enabled.full);
         checker.result.numeric.unknown = enabled.numeric;
         if enabled.consistency {
@@ -1583,6 +1606,7 @@ impl<'a, 'view> Checker<'a, 'view, '_> {
             self.check_consistency(json);
         }
         if json.unavailable() {
+            self.mapping_unfinished(json);
             self.coverage_unknown(role);
             if self.consistency_enabled && role == Role::DirectItem {
                 self.defer_consistency();
@@ -1713,6 +1737,7 @@ impl<'a, 'view> Checker<'a, 'view, '_> {
             );
         }
         if unknown_keys {
+            self.mapping_unfinished(json);
             self.coverage_unknown(role);
             self.result.numeric.unknown |= self.numeric_enabled && role != Role::Information;
             if self.result.pattern.enabled
@@ -1780,6 +1805,12 @@ impl<'a, 'view> Checker<'a, 'view, '_> {
             let Some(key) = child.member_name().present() else {
                 continue;
             };
+            if self.observes_mapping(key, role) {
+                if !self.protocol_mapping(child, role) {
+                    return false;
+                }
+                continue;
+            }
             if self.result.pattern.enabled
                 && child.effective().is_some()
                 && role.full_data()
@@ -2198,6 +2229,9 @@ impl<'a, 'view> Checker<'a, 'view, '_> {
                             "date-time" | "date" | "time" | "uri" | "uri-reference" | "uuid"
                         ),
                         "sdfType" => {
+                            if self.result.coverage.full_requested && !sdf_type_name(value) {
+                                self.record(json, Rule::SdfTypeNameSyntax);
+                            }
                             self.result.link_used |= value == "link";
                             matches!(value, "byte-string" | "unix-time" | "link")
                         }
@@ -2334,6 +2368,7 @@ impl<'a, 'view> Checker<'a, 'view, '_> {
                 || model.nodes[node].donor_unavailable.is_some()
                 || model.nodes[node].meaning_unavailable.is_some())
         {
+            self.mapping_unfinished(group);
             self.coverage_unknown(role);
             self.result.advisory.unknown = true;
             self.result.numeric.unknown |= self.numeric_enabled;
@@ -2362,6 +2397,7 @@ impl<'a, 'view> Checker<'a, 'view, '_> {
         }
         for definition in group.children() {
             if definition.unavailable() {
+                self.mapping_unfinished(definition);
                 self.coverage_unknown(role);
                 self.defer_consistency();
                 if self.result.pattern.enabled {
@@ -2519,6 +2555,7 @@ impl<'a, 'view> Checker<'a, 'view, '_> {
                     | Rule::PatternMeaning(_)
                     | Rule::FormalUint
                     | Rule::FormalUnavailable(_)
+                    | Rule::ProtocolMapping(_)
             ) && !new
                 .checked_mul(std::mem::size_of::<Finding<'_>>())
                 .is_some_and(|bytes| charge_exact(&mut self.budget.allocation, bytes))
@@ -2606,6 +2643,16 @@ fn unqualified_quality(key: &str) -> bool {
         && key
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'$')
+}
+
+fn sdf_type_name(name: &str) -> bool {
+    let Some((first, rest)) = name.as_bytes().split_first() else {
+        return false;
+    };
+    first.is_ascii_lowercase()
+        && rest
+            .iter()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || *byte == b'-')
 }
 
 impl<'source, 'view> From<JsonView<'source>> for CheckView<'source, 'view> {

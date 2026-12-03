@@ -4,8 +4,8 @@
 //! same report byte limit, and counts what it leaves out.
 use crate::comparison::{version, wording};
 use crate::{
-    Catalogue, Classification, Condition, DifferenceSide, JsonView, Report, ReportLocation,
-    Revision, RevisionComparison, Severity, Source,
+    Catalogue, Classification, Condition, DifferenceSide, JsonView, ProtocolMappingSummary, Report,
+    ReportLocation, Revision, RevisionComparison, Severity, Source,
 };
 use serde_json::{Map, Value, json};
 use std::{
@@ -27,6 +27,7 @@ pub(crate) fn check(report: &Report<'_>, catalogue: &Catalogue, directory: &Path
     let diagnostics = report.diagnostics();
     let outcome = report.outcome();
     let mut log = Log::new(directory, catalogue.limits.report_bytes, CHECK_HELP);
+    log.protocol_mapping = report.protocol_mapping();
     for condition in diagnostics.conditions() {
         let level = match condition.severity() {
             Severity::Error => Some("error"),
@@ -349,6 +350,7 @@ struct Item<'a> {
 
 struct Log<'a, 'd> {
     perspective: Option<&'static str>,
+    protocol_mapping: Option<ProtocolMappingSummary>,
     directory: &'d Path,
     limit: usize,
     /// The help text of every descriptor.
@@ -360,6 +362,7 @@ impl<'a, 'd> Log<'a, 'd> {
     fn new(directory: &'d Path, limit: usize, help: &'static str) -> Self {
         Self {
             perspective: None,
+            protocol_mapping: None,
             directory,
             limit,
             help,
@@ -450,6 +453,7 @@ impl<'a, 'd> Log<'a, 'd> {
         let base = base_uri(self.directory);
         let reserve = Envelope {
             perspective: self.perspective,
+            protocol_mapping: self.protocol_mapping,
             disposition,
             base: base.as_deref(),
             omitted: Some((u64::MAX, u64::MAX)),
@@ -517,6 +521,7 @@ impl<'a, 'd> Log<'a, 'd> {
         );
         let log = Envelope {
             perspective: self.perspective,
+            protocol_mapping: self.protocol_mapping,
             disposition,
             base: base.as_deref(),
             rules: rules.0,
@@ -538,6 +543,7 @@ impl<'a, 'd> Log<'a, 'd> {
 #[derive(Default)]
 struct Envelope<'e> {
     perspective: Option<&'static str>,
+    protocol_mapping: Option<ProtocolMappingSummary>,
     disposition: &'e str,
     /// The invocation directory's `file` URI, when it is known.
     base: Option<&'e str>,
@@ -570,6 +576,9 @@ impl Envelope<'_> {
         }
         if let Some(perspective) = self.perspective {
             run["properties"]["perspective"] = json!(perspective);
+        }
+        if let Some(mapping) = self.protocol_mapping {
+            run["properties"]["protocol_mapping"] = mapping.wire();
         }
         json!({"$schema":SCHEMA,"version":"2.1.0","runs":[run]})
     }

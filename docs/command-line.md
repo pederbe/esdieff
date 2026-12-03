@@ -35,7 +35,7 @@ the same path spelling in both places.
 ## check
 
 ```text
-esdieff check [--directory DIR] [--recursive] [--exclude RELATIVE_PATH] [--root INPUT] [--assessment initial-v1|expanded-numeric-v1|expanded-consistency-v1|full-baseline] [--strict-warnings] [--format human|json|sarif] [INPUT...]
+esdieff check [--directory DIR] [--recursive] [--exclude RELATIVE_PATH] [--root INPUT] [--assessment initial-v1|expanded-numeric-v1|expanded-consistency-v1|full-baseline] [--protocol-mapping ble@draft-13] [--strict-warnings] [--format human|json|sarif] [INPUT...]
 esdieff check --plan PLAN [--format human|json]
 ```
 
@@ -46,6 +46,7 @@ required. `INPUT` is a file path, or `-` for one document on standard input.
 | --- | --- |
 | `--root INPUT` | Check this document and the dependencies it needs. Without it, every supplied model document is checked. |
 | `--assessment PROFILE` | Choose how much to check. The default is `initial-v1`. [Choose how much to check](guides/inspect-and-check.md#choose-how-much-to-check) describes the profiles. |
+| `--protocol-mapping ble@draft-13` | Add a [resolved Bluetooth Low Energy mapping check](guides/inspect-and-check.md#check-bluetooth-low-energy-mappings) against Protocol Mapping draft 13. |
 | `--strict-warnings` | Fail the check on warnings as well as errors. |
 | `--directory DIR` | Select the regular files directly in `DIR` whose names end in `.sdf.json`. Repeat it for several directories. |
 | `--recursive` | Descend into the subdirectories of every supplied directory, including hidden entries. |

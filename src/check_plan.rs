@@ -11,7 +11,8 @@ use crate::{
 use esdieff::{
     Admission, Assessment, Catalogue, CheckRequest, Classification, ComparisonRequest,
     DifferenceAcknowledgements, Disposition, Field, HumanStyle, InspectRequest, JsonKind, JsonView,
-    Report, RevisionComparison, SampleKind, SampleRequest, SourceId, SourceInput, View,
+    ProtocolMapping, Report, RevisionComparison, SampleKind, SampleRequest, SourceId, SourceInput,
+    View,
 };
 use serde_json::{json, value::RawValue};
 use std::{
@@ -66,6 +67,7 @@ enum Operation<'a> {
     Check {
         roots: Vec<usize>,
         assessment: Assessment,
+        protocol_mapping: Option<ProtocolMapping>,
     },
     Sample {
         document: usize,
@@ -98,10 +100,17 @@ impl Operation<'_> {
         revisions: &'a mut Option<[Catalogue; 2]>,
     ) -> Result<Native<'a>, &'static str> {
         match self {
-            Self::Check { roots, assessment } => {
+            Self::Check {
+                roots,
+                assessment,
+                protocol_mapping,
+            } => {
                 let mut request = CheckRequest::new()
                     .assessment(*assessment)
                     .strict_warnings(strict);
+                if let Some(edition) = protocol_mapping {
+                    request = request.protocol_mapping(*edition);
+                }
                 for root in roots {
                     request = request.root(ids[*root]);
                 }
@@ -426,6 +435,7 @@ fn decode<'a>(root: JsonView<'a>, path: &Path) -> Result<Plan<'a>, Error> {
                             "operation",
                             "scope",
                             "assessment",
+                            "protocol_mapping",
                             "strict_warnings",
                         ],
                     )?;
@@ -437,6 +447,7 @@ fn decode<'a>(root: JsonView<'a>, path: &Path) -> Result<Plan<'a>, Error> {
                         )
                     })?;
                     metadata(&mut control, profile.len())?;
+                    protocol_mapping(row)?;
                     let scope = field(row, "scope")?;
                     match text(scope, "kind")? {
                         "catalogue" => object(scope, &["kind"])?,
@@ -556,7 +567,7 @@ fn decode<'a>(root: JsonView<'a>, path: &Path) -> Result<Plan<'a>, Error> {
     }
     // Six bytes per metadata byte covers JSON escaping, including repeated
     // identities. Fixed case space covers native scope IDs, baseline/knowledge,
-    // policy, authoritative outcome, coverage disclosure and an omission record.
+    // policy, authoritative outcome, coverage, optional protocol mapping summary and omission.
     let reserve = control * 6
         + (source_rows.children().count() + documents) * SOURCE_BYTES
         + case_rows.children().count() * CASE_BYTES
@@ -651,6 +662,8 @@ fn decode<'a>(root: JsonView<'a>, path: &Path) -> Result<Plan<'a>, Error> {
                         roots,
                         assessment: assessment(Some(profile(row).expect("profile")))
                             .expect("assessment"),
+                        protocol_mapping: protocol_mapping(row)
+                            .expect("validated protocol mapping"),
                     }
                 }
             };
@@ -672,6 +685,16 @@ fn profile(row: JsonView<'_>) -> Result<&str, Error> {
         Field::Absent => Ok("initial-v1"),
         Field::Present(value) => value.text().require().map_err(usage),
         _ => Err(usage("unavailable assessment")),
+    }
+}
+fn protocol_mapping(row: JsonView<'_>) -> Result<Option<ProtocolMapping>, Error> {
+    match row.get("protocol_mapping") {
+        Field::Absent => Ok(None),
+        Field::Present(value) => text(row, "protocol_mapping")?
+            .parse()
+            .map(Some)
+            .map_err(|reason| plan_error(value, reason)),
+        _ => Err(usage("unavailable protocol mapping selector")),
     }
 }
 fn strict(row: JsonView<'_>) -> Result<bool, Error> {
@@ -772,7 +795,9 @@ fn omitted_case_request(
     ids: &[SourceId],
 ) {
     match &case.operation {
-        Operation::Check { roots, assessment } => {
+        Operation::Check {
+            roots, assessment, ..
+        } => {
             let profile = match assessment {
                 Assessment::Initial => "initial-v1",
                 Assessment::ExpandedNumeric => "expanded-numeric-v1",
@@ -1072,6 +1097,9 @@ pub(crate) fn run(path: &Path, json_output: bool, color: ColorMode) -> Result<u8
             for key in ["request", "outcome", "baseline", "policy"] {
                 write!(output, ",\"{key}\":{}", fields[key].get()).expect("String write");
             }
+            if let Some(mapping) = fields.get("protocol_mapping") {
+                write!(output, ",\"protocol_mapping\":{}", mapping.get()).expect("String write");
+            }
             if let Some((member, _, value)) = tag {
                 write!(output, ",\"{member}\":{}", encode_text(value)).expect("String write");
             }
@@ -1115,6 +1143,19 @@ pub(crate) fn run(path: &Path, json_output: bool, color: ColorMode) -> Result<u8
                         outcome.incomplete_checks()
                     )
                     .expect("String write");
+                    if let Some(mapping) = report.protocol_mapping() {
+                        writeln!(
+                            case_summaries,
+                            "  Protocol mapping {} ({}): {}, complete: {}, checked: {}, errors: {}",
+                            mapping.edition().as_str(),
+                            mapping.scope().as_str(),
+                            mapping.status().as_str(),
+                            mapping.complete(),
+                            mapping.checked(),
+                            mapping.errors()
+                        )
+                        .expect("String write");
+                    }
                     if outcome.strict_warnings() && outcome.warnings() > 0 && outcome.errors() == 0
                     {
                         case_summaries.push_str("  Warnings caused this case to fail because strict_warnings is enabled.\n");

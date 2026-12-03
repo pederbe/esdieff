@@ -93,6 +93,7 @@ impl<'a, 'view> Checker<'a, 'view, '_> {
             Rule::Required(_) => Some(Requirement::M020),
             Rule::NameColon => Some(Requirement::M004),
             Rule::QualityNameSyntax => Some(Requirement::M005),
+            Rule::SdfTypeNameSyntax => Some(Requirement::M025),
             Rule::BlockShape => match key {
                 "info" => Some(Requirement::M009),
                 "namespace" => Some(Requirement::M014),
@@ -356,13 +357,9 @@ impl<'a, 'view> Checker<'a, 'view, '_> {
             "sdfType" => {
                 coverage.observe(
                     Requirement::M025,
-                    if json.kind() == JsonKind::String
-                        && !matches!(
-                            json.text(),
-                            Field::Present("byte-string" | "unix-time" | "link")
-                        )
+                    if json.kind() == JsonKind::String && !matches!(json.text(), Field::Present(_))
                     {
-                        Unassessed
+                        Undetermined
                     } else {
                         Assessed
                     },

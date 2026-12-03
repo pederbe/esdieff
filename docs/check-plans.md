@@ -125,6 +125,15 @@ profile supported by direct `check`, defaulting to `initial-v1`.
 `strict_warnings` is a Boolean, defaulting to false. Recorded registry knowledge
 uses the native profile defaults.
 
+Set `"protocol_mapping": "ble@draft-13"` on a model case to check Bluetooth
+Low Energy (BLE) mapping structure using the same rules as
+`check --protocol-mapping ble@draft-13`. The case's `scope` also applies to the
+mapping check. Omit the field for an ordinary model check. Each supported
+edition has its own selector, and an unavailable edition is a configuration
+error. To replay a historical check exactly, use the same Esdieff release as
+well as the same plan and input documents. See the [BLE mapping check
+contract](report-contract.md#ble-mapping-checks).
+
 Each sample case requires a unique `name`, `operation: "sample"`, `document`,
 `kind`, `pointer` and `sample`. `document` names a model key and `sample` names a
 sample key. `kind` is `property`, `data`, `action_input`, `action_output`,
@@ -160,7 +169,7 @@ one key share one acquisition attempt. Different keys remain different attempts
 even for the same path or bytes. Reading a plan changes no input file.
 
 Plan mode permits `--format human|json` and the ordinary color controls.
-Direct source arguments, roots, assessment and policy options are incompatible.
+Direct source arguments, roots, assessment, protocol mapping and policy options are incompatible.
 Directory discovery options are also incompatible. Use a separate direct `check`
 with [directory discovery](directory-discovery.md) when source selection should
 follow the current collection rather than the plan's saved literal paths.
@@ -186,7 +195,13 @@ Version `1.1` adds diff cases to `1.0`, and every run report is emitted at `1.1`
 the existing [report contract](report-contract.md) meanings and list the plan
 sources only. Cases retain plan
 order, with `name`, `operation`, `request`, `state: "report"`, native `outcome`,
-`baseline` and `policy`. Sample cases also retain native `admission` as
+`baseline` and `policy`. Model cases that select a protocol mapping also retain
+the native `protocol_mapping` summary. It gives the edition, scope, status,
+completion and counts even when the native report is omitted. A status of
+`not_applicable` identifies a completed search that found zero applicable
+mappings. `undetermined` identifies unfinished mapping work without a definite
+mapping violation. A `failed` mapping result can also be incomplete.
+Sample cases retain native `admission` as
 `admitted`, `rejected` or `undetermined`. Diff cases also retain a mandatory
 `classification`, the native `result.outcome` of `breaking`, `compatible` or
 `undetermined`, which acknowledgements leave unchanged while the disposition in
@@ -226,8 +241,9 @@ with accessible findings and locations when detail fits. A diff case adds a
 
 The human report starts with a readable run summary and one result row per
 case, before source inventories and native reports under Details. Every case
-keeps its outcome, completion and sample admission or comparison classification
-when its native report is omitted. Invalid case requests name the plan location,
+keeps its outcome and completion when its native report is omitted. The summary
+also keeps the protocol mapping result, sample admission or comparison
+classification when applicable. Invalid case requests name the plan location,
 document and selector, then later cases continue.
 
 When native detail is omitted, the case still gives its requested assessment,
@@ -247,7 +263,7 @@ Catalogue input and metadata admission also applies.
 The entire mandatory envelope is reserved before acquiring sources or running
 cases. Its conservative reserve uses six bytes per control-metadata byte for
 escaping, 4096 bytes per source and per diff document, 16 KiB per case for
-native request, outcome, baseline/knowledge, policy and classification, and
+native request, outcome, baseline/knowledge, policy and the relevant case summary, and
 16 KiB for the fixed run envelope and summary.
 An envelope that cannot fit fails configuration admission. Optional detail uses
 only the unreserved remainder of the 8 MiB complete-output ceiling.

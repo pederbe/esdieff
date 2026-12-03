@@ -3,8 +3,8 @@
 //! ADR0013: Shared workflow and report guarantees.
 
 use esdieff::{
-    Assessment, Catalogue, CheckRequest, DifferenceAcknowledgements, InspectRequest, SampleKind,
-    SampleRequest, SourceInput, View,
+    Assessment, Catalogue, CheckRequest, DifferenceAcknowledgements, InspectRequest,
+    ProtocolMapping, SampleKind, SampleRequest, SourceInput, View,
 };
 use std::{
     borrow::Cow,
@@ -58,6 +58,7 @@ struct Options<'a> {
     pointer: Option<&'a str>,
     view: View,
     assessment: Assessment,
+    protocol_mapping: Option<ProtocolMapping>,
     format: Format,
     strict: bool,
     required: bool,
@@ -143,6 +144,7 @@ fn parse<'a>(
         pointer: None,
         view: View::Source,
         assessment: Assessment::Initial,
+        protocol_mapping: None,
         format: Format::Human,
         strict: false,
         required: false,
@@ -177,7 +179,8 @@ fn parse<'a>(
             Some("--required-declarations") if options.inspect => options.required = true,
             Some(
                 flag @ ("--root" | "--document" | "--directory" | "--exclude" | "--pointer"
-                | "--view" | "--assessment" | "--format" | "--kind" | "--sample" | "--plan"),
+                | "--view" | "--assessment" | "--protocol-mapping" | "--format" | "--kind"
+                | "--sample" | "--plan"),
             ) => {
                 let value = args.get(index).ok_or_else(|| missing_value(flag))?;
                 index += 1;
@@ -247,6 +250,18 @@ fn parse<'a>(
                     }
                     "--assessment" if !options.inspect && !options.sample => {
                         options.assessment = assessment(value.to_str())?;
+                    }
+                    "--protocol-mapping" if command == "check" => {
+                        if options.protocol_mapping.is_some() {
+                            return Err(duplicate_option(flag));
+                        }
+                        options.protocol_mapping = Some(
+                            value
+                                .to_str()
+                                .ok_or_else(|| usage("--protocol-mapping must be UTF-8"))?
+                                .parse()
+                                .map_err(usage)?,
+                        );
                     }
                     "--format" => format_value = Some(value.as_os_str()),
                     _ => {
@@ -574,6 +589,9 @@ fn run(args: &[OsString], color: &mut ColorMode) -> Result<u8, (u8, String)> {
         let mut request = CheckRequest::new()
             .assessment(options.assessment)
             .strict_warnings(options.strict);
+        if let Some(edition) = options.protocol_mapping {
+            request = request.protocol_mapping(edition);
+        }
         for index in roots {
             request = request.root(ids[index]);
         }

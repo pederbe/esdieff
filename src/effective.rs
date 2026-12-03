@@ -3539,6 +3539,10 @@ pub struct EffectiveLocation<'a> {
     trailing: Option<&'static str>,
 }
 impl EffectiveLocation<'_> {
+    pub(crate) fn with_trailing_member(mut self, key: Option<&'static str>) -> Self {
+        self.trailing = key;
+        self
+    }
     pub fn root_document(self) -> SourceId {
         self.json.root_document()
     }

@@ -110,6 +110,12 @@ fn named_catalogue_check_preserves_native_result_and_input() {
     let direct = wire(&direct, 0);
     assert_native_report(&result["cases"][0]["report"], &direct, "catalogue");
     assert_eq!(result["cases"][0]["outcome"], direct["outcome"]);
+    assert!(result["cases"][0].get("protocol_mapping").is_none());
+    assert!(
+        result["cases"][0]["report"]
+            .get("protocol_mapping")
+            .is_none()
+    );
     assert_eq!(result["summary"]["complete"], true);
     assert_eq!(result["summary"]["passed"], 1);
     assert_eq!(fs::read(model).unwrap(), bytes);
@@ -118,6 +124,113 @@ fn named_catalogue_check_preserves_native_result_and_input() {
     let human = String::from_utf8(human.stdout).unwrap();
     assert!(human.contains("catalogue"));
     assert!(human.contains("Broader RFC coverage: partial"));
+}
+
+#[test]
+fn edition_pinned_model_cases_match_direct_ble_checks() {
+    let files = Files::new();
+    let mapped = |ble| json!({"type":"number","sdfProtocolMap":{"ble":ble}});
+    let unresolved = json!({"sdfRef":true});
+    let valid = json!({"serviceID":"1809","characteristicID":"2a1c"});
+    let invalid = json!({"serviceID":"1809"});
+    for (name, properties, scope, status, complete, exit) in [
+        (
+            "pass",
+            json!({"p": mapped(valid)}),
+            "catalogue",
+            "passed",
+            true,
+            0,
+        ),
+        (
+            "fail",
+            json!({"p": mapped(invalid.clone())}),
+            "selected",
+            "failed",
+            true,
+            1,
+        ),
+        (
+            "none",
+            json!({"p": {"type":"number"}}),
+            "selected",
+            "not_applicable",
+            true,
+            0,
+        ),
+        (
+            "unfinished",
+            json!({"p": unresolved.clone()}),
+            "selected",
+            "undetermined",
+            false,
+            3,
+        ),
+        (
+            "fail and unfinished",
+            json!({"bad": mapped(invalid), "other": unresolved}),
+            "catalogue",
+            "failed",
+            false,
+            1,
+        ),
+    ] {
+        let model = files.write(
+            "device.json",
+            serde_json::to_vec(&json!({"sdfProperty":properties})).unwrap(),
+        );
+        let selected = scope == "selected";
+        let mut direct = Command::new(env!("CARGO_BIN_EXE_esdieff"));
+        direct.args([
+            "check",
+            "--format",
+            "json",
+            "--protocol-mapping",
+            "ble@draft-13",
+        ]);
+        if selected {
+            direct.arg("--root").arg(&model);
+        }
+        let direct = wire(&direct.arg(&model).output().unwrap(), exit);
+        let plan = files.plan(json!([{
+            "name":name, "operation":"check", "protocol_mapping":"ble@draft-13",
+            "scope":if selected {json!({"kind":"selected","roots":["device"]})} else {json!({"kind":"catalogue"})}
+        }]));
+        let result = wire(&run(&plan, &["--format", "json"]), exit);
+        let case = &result["cases"][0];
+        assert_native_report(&case["report"], &direct, name);
+        for field in ["outcome", "protocol_mapping"] {
+            assert_eq!(case[field], direct[field], "{name}: {field}");
+        }
+        assert_eq!(case["report"]["protocol_mapping"], case["protocol_mapping"]);
+        assert_eq!(
+            case["protocol_mapping"]["edition"], "ble@draft-13",
+            "{name}"
+        );
+        assert_eq!(case["protocol_mapping"]["scope"], scope, "{name}");
+        assert_eq!(case["protocol_mapping"]["status"], status, "{name}");
+        assert_eq!(case["protocol_mapping"]["complete"], complete, "{name}");
+        assert_eq!(result["summary"]["complete"], complete, "{name}");
+    }
+}
+
+#[test]
+fn unavailable_protocol_mapping_edition_is_a_plan_configuration_error() {
+    let files = Files::new();
+    for selector in [json!("ble@draft-12"), json!(null)] {
+        let path = files.plan(json!([{
+            "name":"mapping", "operation":"check", "scope":{"kind":"catalogue"},
+            "protocol_mapping":selector
+        }]));
+        let result = run(&path, &["--format", "json"]);
+        assert_eq!(result.status.code(), Some(2));
+        assert!(result.stdout.is_empty());
+        let message = String::from_utf8(result.stderr).unwrap();
+        assert!(message.contains("/cases/0/protocol_mapping"), "{message}");
+        if selector.is_string() {
+            assert!(message.contains("ble@draft-13"), "{message}");
+        }
+    }
 }
 
 #[test]
@@ -1033,6 +1146,7 @@ fn plan_mode_rejects_direct_inputs_and_overrides_in_either_order() {
         vec!["device.json"],
         vec!["--strict-warnings"],
         vec!["--assessment", "initial-v1"],
+        vec!["--protocol-mapping", "ble@draft-13"],
         vec!["--root", "device.json"],
     ] {
         let output = run(&plan, &flags);
@@ -1106,18 +1220,50 @@ fn native_truncation_and_outer_omission_keep_later_failures_and_all_case_counts(
     for index in 0..1500 {
         qualities.insert(format!("unknown{index}{}", "x".repeat(100)), json!(true));
     }
-    let bytes = serde_json::to_vec(&json!({"info":{},"sdfData":{"D":qualities}})).unwrap();
+    let bytes = serde_json::to_vec(&json!({
+        "info":{}, "sdfData":{"D":qualities},
+        "sdfProperty":{"bad":{"type":"number","sdfProtocolMap":{"ble":{"serviceID":"1809"}}}}
+    }))
+    .unwrap();
     let model = files.write("device.json", &bytes);
-    let cases:Vec<Value>=(0..64).map(|index| json!({"name":format!("case {index}"),"operation":"check","scope":if index==63 {json!({"kind":"selected","roots":["device"]})} else {json!({"kind":"catalogue"})},"strict_warnings":index==63})).collect();
-    let plan = files.plan(json!(cases));
+    let unresolved = files.write(
+        "unresolved.json",
+        br#"{"sdfProperty":{"unresolved":{"sdfRef":true}}}"#,
+    );
+    let mut cases: Vec<_> = (0..63)
+        .map(|index| {
+            json!({
+                "name":format!("case {index}"), "operation":"check",
+                "scope":{"kind":"selected","roots":["device"]}, "strict_warnings":index==62
+            })
+        })
+        .collect();
+    cases.push(json!({
+        "name":"case 63", "operation":"check", "protocol_mapping":"ble@draft-13",
+        "scope":{"kind":"selected","roots":["device","unresolved"]}
+    }));
+    let plan = files.write(
+        "plan.json",
+        serde_json::to_vec(&json!({
+            "schema":"esdieff.check-plan", "version":"1",
+            "sources":[
+                {"key":"device","path":"device.json","role":"model"},
+                {"key":"unresolved","path":"unresolved.json","role":"model"}
+            ],
+            "cases":cases
+        }))
+        .unwrap(),
+    );
     let output = run(&plan, &["--format", "json"]);
     let result = wire(&output, 1);
     assert!(output.stdout.len() <= 8 * 1024 * 1024);
     assert_eq!(result["cases"].as_array().unwrap().len(), 64);
     assert_eq!(result["summary"]["total"], 64);
-    assert_eq!(result["summary"]["passed"], 63);
-    assert_eq!(result["summary"]["failed"], 1);
-    assert_eq!(result["summary"]["complete"], true);
+    assert_eq!(result["summary"]["passed"], 62);
+    assert_eq!(result["summary"]["failed"], 2);
+    assert_eq!(result["summary"]["complete_cases"], 63);
+    assert_eq!(result["summary"]["incomplete_cases"], 1);
+    assert_eq!(result["summary"]["complete"], false);
     assert_eq!(
         result["cases"][0]["report"]["diagnostics"]["truncated"],
         true
@@ -1129,29 +1275,51 @@ fn native_truncation_and_outer_omission_keep_later_failures_and_all_case_counts(
     );
     assert!(result["cases"][63].get("report").is_none());
     let direct = Command::new(env!("CARGO_BIN_EXE_esdieff"))
-        .args(["check", "--strict-warnings", "--format", "json", "--root"])
+        .args([
+            "check",
+            "--protocol-mapping",
+            "ble@draft-13",
+            "--format",
+            "json",
+            "--root",
+        ])
         .arg(&model)
+        .arg("--root")
+        .arg(&unresolved)
         .arg(model)
+        .arg(unresolved)
         .output()
         .unwrap();
     let direct = wire(&direct, 1);
-    for field in ["request", "outcome", "baseline", "policy"] {
+    for field in [
+        "request",
+        "outcome",
+        "baseline",
+        "policy",
+        "protocol_mapping",
+    ] {
         assert_eq!(result["cases"][63][field], direct[field], "omitted {field}");
     }
+    assert_eq!(result["cases"][63]["outcome"]["complete"], false);
+    assert_eq!(result["cases"][63]["outcome"]["disposition"], "failed");
+    assert_eq!(result["cases"][63]["protocol_mapping"]["complete"], false);
+    assert_eq!(result["cases"][63]["protocol_mapping"]["status"], "failed");
     assert_eq!(fs::read(files.0.join("device.json")).unwrap(), bytes);
     let human = run(&plan, &[]);
     assert_eq!(human.status.code(), Some(1));
     assert!(human.stdout.len() <= 8 * 1024 * 1024);
     let human = String::from_utf8(human.stdout).unwrap();
     assert!(human.contains("case 63"));
-    assert!(human.contains("Native report omitted: run-report-budget"));
     let last = human.split_once("\nCase: \"case 63\" [check]\n").unwrap().1;
+    assert!(last.contains("Native report omitted: run-report-budget"));
     assert!(last.contains("Assessment: initial-v1\n"));
     assert!(last.contains("Scope: selected\nRoot: \"device\" (source 1)\n"));
-    assert!(last.contains("Warning policy: strict\n"));
+    assert!(last.contains("Root: \"unresolved\" (source 2)\n"));
+    assert!(last.contains("Warning policy: ordinary\n"));
     assert!(last.contains("Requested coverage (assessment_area): total 8"));
     assert!(last.contains("Broader RFC coverage: partial\n"));
     let summary = human.split_once("\nDetails:\n").unwrap().0;
+    assert!(summary.contains("Protocol mapping ble@draft-13 (selected): failed, complete: false"));
     assert!(
         summary.contains("Warnings caused this case to fail because strict_warnings is enabled.")
     );

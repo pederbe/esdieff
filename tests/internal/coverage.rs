@@ -1,6 +1,9 @@
 use super::coverage_support;
 use coverage_support::{assert_initial_completion, native_catalogue, observe_native_domain};
-use esdieff::{Assessment, AssessmentStatus, Catalogue, CheckRequest, Field, Limits, SourceInput};
+use esdieff::{
+    Assessment, AssessmentStatus, Catalogue, CheckRequest, Field, Limits, ReportLocation,
+    SourceInput,
+};
 use serde_json::Value;
 
 #[test]
@@ -546,12 +549,136 @@ fn broader_state_preserves_strict_warning_and_other_operation_meanings() {
 }
 
 #[test]
+fn full_assesses_unfamiliar_sdf_type_spelling_without_assuming_meaning() {
+    use AssessmentStatus::{Assessed, NotApplicable, Undetermined};
+    for (description, expected) in [
+        (
+            r#"{"type":"string","sdfType":"vendor-type9"}"#,
+            [Assessed, Undetermined],
+        ),
+        (
+            r#"{"type":"array","items":{"type":"string","sdfType":"Vendor"}}"#,
+            [NotApplicable, NotApplicable],
+        ),
+    ] {
+        let text = format!(r#"{{"info":{{}},"sdfData":{{"D":{description}}}}}"#);
+        let catalogue =
+            Catalogue::from_inputs(&[SourceInput::supplied("m", text.as_bytes())]).unwrap();
+        let report = catalogue
+            .check(CheckRequest::new().assessment(Assessment::FullBaseline))
+            .unwrap();
+        assert_eq!(report.outcome().errors(), 0, "{description}");
+        assert!(!report.outcome().complete(), "{description}");
+        let statuses = ["rfc9880.model.M025/1", "rfc9880.model.M028/1"]
+            .map(|id| report.requirement_status(id).require().unwrap());
+        assert_eq!(statuses, expected, "{description}");
+    }
+}
+
+#[test]
+fn full_rejects_malformed_sdf_type_names_at_the_authored_value() {
+    for spelling in [
+        "",
+        "Upper",
+        "0lower",
+        "-lower",
+        "lower_case",
+        "lower\n",
+        "lowér",
+    ] {
+        let literal = serde_json::to_string(spelling).unwrap();
+        let text = format!(r#"{{"info":{{}},"sdfProperty":{{"p":{{"sdfType":{literal}}}}}}}"#);
+        let catalogue =
+            Catalogue::from_inputs(&[SourceInput::supplied("m", text.as_bytes())]).unwrap();
+        let report = catalogue
+            .check(CheckRequest::new().assessment(Assessment::FullBaseline))
+            .unwrap();
+        assert_eq!(report.outcome().disposition(), esdieff::Disposition::Failed);
+        assert_eq!(
+            report.requirement_status("rfc9880.model.M025/1").present(),
+            Some(AssessmentStatus::Assessed)
+        );
+        let diagnostics = report.diagnostics();
+        let finding = diagnostics
+            .conditions()
+            .find(|condition| condition.code() == "data.sdf_type_name_syntax")
+            .unwrap();
+        assert_eq!(finding.severity(), esdieff::Severity::Error);
+        assert_eq!(finding.coverage_owner(), Some("full.critical-extensions/1"));
+        let Field::Present(ReportLocation::Source(location)) = finding.primary() else {
+            panic!("expected authored sdfType location");
+        };
+        assert_eq!(
+            location.pointer().require().unwrap(),
+            "/sdfProperty/p/sdfType"
+        );
+        let span = location.span().unwrap();
+        assert_eq!(&text[span.start as usize..span.end as usize], literal);
+
+        let initial = catalogue.check(CheckRequest::new()).unwrap();
+        assert_eq!(initial.outcome().errors(), 0);
+    }
+}
+
+#[test]
+fn full_locates_a_copied_sdf_type_name_in_its_effective_description_and_donor() {
+    let donor = br#"{
+        "info":{},"namespace":{"m":"https://example.test/types"},"defaultNamespace":"m",
+        "sdfData":{"Shared":{"type":"string","sdfType":"vendor:point"}}
+    }"#;
+    let consumer = br#"{
+        "info":{},"namespace":{"types":"https://example.test/types"},
+        "sdfProperty":{"value":{"sdfRef":"types:#/sdfData/Shared"}}
+    }"#;
+    let catalogue = Catalogue::from_inputs(&[
+        SourceInput::supplied("donor", donor),
+        SourceInput::supplied("consumer", consumer),
+    ])
+    .unwrap();
+    let root = catalogue.source_id("consumer").unwrap();
+    let report = catalogue
+        .check(
+            CheckRequest::new()
+                .root(root)
+                .assessment(Assessment::FullBaseline),
+        )
+        .unwrap();
+    assert_eq!(report.outcome().disposition(), esdieff::Disposition::Failed);
+    let diagnostics = report.diagnostics();
+    let finding = diagnostics
+        .conditions()
+        .find(|condition| condition.code() == "data.sdf_type_name_syntax")
+        .unwrap();
+    let Field::Present(ReportLocation::Effective(effective)) = finding.primary() else {
+        panic!("expected effective sdfType location");
+    };
+    assert_eq!(effective.root_document(), root);
+    assert_eq!(
+        effective.pointer().require().unwrap(),
+        "/sdfProperty/value/sdfType"
+    );
+    let Some(ReportLocation::Source(authored)) = finding.related().next() else {
+        panic!("expected donor sdfType location");
+    };
+    assert_eq!(authored.source_id(), catalogue.source_id("donor").unwrap());
+    assert_eq!(
+        authored.pointer().require().unwrap(),
+        "/sdfData/Shared/sdfType"
+    );
+    let span = authored.span().unwrap();
+    assert_eq!(
+        &donor[span.start as usize..span.end as usize],
+        br#""vendor:point""#
+    );
+}
+
+#[test]
 fn full_missing_capabilities_survive_wholly_omitted_detail() {
     for (text, requirement, status) in [
         (
             br#"{"info":{},"sdfData":{"D":{"sdfType":"ext-type"}}}"#.as_slice(),
-            "rfc9880.model.M025/1",
-            AssessmentStatus::Unassessed,
+            "rfc9880.model.M028/1",
+            AssessmentStatus::Undetermined,
         ),
         (
             br#"{"info":{},"sdfData":{"D":{"contentFormat":"application/json;p=x"}}}"#.as_slice(),

@@ -91,6 +91,28 @@ esdieff check --assessment full-baseline --root device.sdf.json device.sdf.json 
 
 Every model-check report names its inventory and counts assessed, not applicable, unassessed and undetermined areas. Read those counts with the verdict to see what the requested assessment established. `--strict-warnings` makes warnings fail the check too, which is useful when CI should reject warning advice. The [model meaning contract](../model-meaning-contract.md) and the [assessment inventory](../model-assessment-inventory.md) describe each area.
 
+## Check Bluetooth Low Energy mappings
+
+Add `--protocol-mapping ble@draft-13` to check the Bluetooth Low Energy (BLE)
+mapping structure on resolved Properties and Events in your SDF documents.
+The assessment uses [SDF Protocol Mapping draft 13](https://www.ietf.org/archive/id/draft-ietf-asdf-sdf-protocol-mapping-13.html#section-4.1).
+
+```sh
+esdieff check --protocol-mapping ble@draft-13 model.sdf.json
+```
+
+The report names the edition and says whether the BLE check passed, failed,
+could not finish, or found zero applicable mappings. A missing characteristic
+ID points to its effective position and where you can edit the source. When a
+merge patch removed the ID, that location is the authored `null`.
+
+The mapping check follows the model check's scope. It includes every definition
+in the selected roots, including unused reusable definitions. An external
+document can provide inherited content. To check its own definitions
+independently, also select it as a root or check the whole catalogue.
+Other protocols are skipped. The result covers the structure of the model's
+mapping, leaving device and network testing to other tools.
+
 ## Read findings and locations
 
 A finding has a condition code, a message and any available locations. To follow this example, create a `draft` directory and save [unfinished.sdf.json](https://github.com/pederbe/esdieff/blob/main/examples/directory-check/draft/unfinished.sdf.json) there. Its `type` quality has a numeric value where text is required:

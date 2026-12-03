@@ -2,7 +2,9 @@
 //! Follows ADR0011: Machine-readable report contracts, and
 //! ADR0013: Shared workflow and report guarantees.
 use crate::human::{HumanStyle, HumanText, Role};
-use crate::{Acquisition, Catalogue, Field, JsonView, SourceId};
+use crate::{
+    Acquisition, Catalogue, Field, JsonView, ProtocolMapping, ProtocolMappingSummary, SourceId,
+};
 use serde_json::{Value, json};
 pub(crate) mod projection;
 mod required;
@@ -26,6 +28,7 @@ impl std::io::Write for JsonStringWriter<'_> {
 use crate::assessment::MODIFIED_AREA;
 use crate::json::validate_pointer;
 const REQUIRED_REPORT_RESERVE: usize = 1024;
+const PROTOCOL_MAPPING_REPORT_RESERVE: usize = 1024;
 
 /// Source-bound common ownership within the existing fixed C share. Five large
 /// map slots cover base/outcome/current+retained inspection result and staging;
@@ -477,6 +480,7 @@ pub struct CheckRequest {
     assessment: Assessment,
     strict: bool,
     too_many_roots: bool,
+    protocol_mapping: Option<ProtocolMapping>,
 }
 impl Default for CheckRequest {
     fn default() -> Self {
@@ -485,6 +489,7 @@ impl Default for CheckRequest {
             assessment: Assessment::Initial,
             strict: false,
             too_many_roots: false,
+            protocol_mapping: None,
         }
     }
 }
@@ -506,6 +511,11 @@ impl CheckRequest {
     }
     pub fn strict_warnings(mut self, value: bool) -> Self {
         self.strict = value;
+        self
+    }
+    /// Also validate resolved mappings against an exact protocol draft edition.
+    pub fn protocol_mapping(mut self, edition: ProtocolMapping) -> Self {
+        self.protocol_mapping = Some(edition);
         self
     }
 }
@@ -719,7 +729,16 @@ impl Catalogue {
         }
         validate_roots(self, &request.roots)?;
         let profile = crate::assessment::profile(request.assessment);
-        profile.admit_reporting(self.reserve, self.limits.report_bytes)?;
+        let mapping_reserve = if request.protocol_mapping.is_some() {
+            PROTOCOL_MAPPING_REPORT_RESERVE
+        } else {
+            0
+        };
+        let reserve = self.reserve + mapping_reserve;
+        if mapping_reserve != 0 && reserve > self.limits.report_bytes {
+            return Err("report cannot reserve the protocol mapping summary");
+        }
+        profile.admit_reporting(reserve, self.limits.report_bytes)?;
         let units_requested = profile.enabled.full;
         let content_requested = profile.enabled.full;
         let registry_requested = profile.registry_requested();
@@ -758,8 +777,16 @@ impl Catalogue {
         let mut units = (units_requested && owners_admitted).then(crate::units::State::default);
         let mut content =
             (content_requested && owners_admitted).then(crate::content_format::State::default);
-        let mut structure =
-            crate::structure::Structure::check(self, &scope, operation_budget, request.assessment);
+        let protocol_mapping = request
+            .protocol_mapping
+            .map(|edition| ProtocolMappingSummary::new(edition, selected));
+        let mut structure = crate::structure::Structure::check(
+            self,
+            &scope,
+            operation_budget,
+            request.assessment,
+            protocol_mapping,
+        );
         let mut effective = Vec::new();
         let mut effective_limit = None;
         for id in &scope {
@@ -950,6 +977,14 @@ impl Catalogue {
                 .coverage
                 .observe(Requirement::M047, structure.pattern.status());
         }
+        if let Some(mapping) = &mut structure.protocol_mapping {
+            mapping.complete &= !structure.work_limited
+                && effective_limit.is_none()
+                && effective.len() == scope.len()
+                && effective.iter().all(|model| {
+                    model.clear_feature && model.failure.is_none() && model.selected.is_some()
+                });
+        }
         let errors = errors
             + structure.errors
             + effective
@@ -988,6 +1023,11 @@ impl Catalogue {
         } else {
             1
         };
+        report.outcome.incomplete += u32::from(
+            report
+                .protocol_mapping()
+                .is_some_and(|mapping| !mapping.complete()),
+        );
         report.outcome.complete = report.outcome.incomplete == 0;
         Ok(report)
     }
@@ -1520,6 +1560,10 @@ impl Report<'_> {
     pub fn outcome(&self) -> &Outcome {
         &self.outcome
     }
+    /// The aggregate mapping result, present only when explicitly requested.
+    pub fn protocol_mapping(&self) -> Option<ProtocolMappingSummary> {
+        self.structure.protocol_mapping
+    }
     pub fn requested_source_ids(&self) -> &[SourceId] {
         &self.scope
     }
@@ -1645,6 +1689,18 @@ impl Report<'_> {
         } else {
             " catalogue\n"
         });
+        if let Some(mapping) = self.protocol_mapping() {
+            output.label("BLE mapping:");
+            output.push_str(&format!(
+                " {}, {}, {}, checked {}, errors {}, complete {}\n",
+                mapping.edition().as_str(),
+                mapping.scope().as_str(),
+                mapping.status().as_str(),
+                mapping.checked(),
+                mapping.errors(),
+                mapping.complete(),
+            ));
+        }
         // Broader coverage is a scope disclosure, not a finding, so its state stays plain.
         output.label("Broader RFC coverage:");
         output.push(' ');
@@ -2125,6 +2181,11 @@ impl Report<'_> {
             }
             + if self.required.is_some() {
                 REQUIRED_REPORT_RESERVE
+            } else {
+                0
+            }
+            + if self.protocol_mapping().is_some() {
+                PROTOCOL_MAPPING_REPORT_RESERVE
             } else {
                 0
             };
@@ -2726,6 +2787,9 @@ impl Report<'_> {
         base["sources"] = Value::Array(sources);
         base["coverage"]["rows"] = Value::Array(rows);
         base["diagnostics"]["items"] = Value::Array(retained);
+        if let Some(mapping) = self.protocol_mapping() {
+            base["protocol_mapping"] = mapping.wire();
+        }
         if full {
             base["coverage"]["broader"]["inventory"] = json!(crate::inventory::INVENTORY);
             base["coverage"]["broader"]["inventory_status"] = json!("available");
@@ -3501,7 +3565,11 @@ fn retain_structure(
         models
             .iter()
             .find(|model| model.source == root)
-            .map(|model| crate::EffectiveJson { model, node }.location())
+            .map(|model| {
+                crate::EffectiveJson { model, node }
+                    .location()
+                    .with_trailing_member(finding.rule.effective_trailing_member())
+            })
     });
     let effective_size =
         effective_location.map(|location| location.pointer_size(pointer_cap, pointer_work));
