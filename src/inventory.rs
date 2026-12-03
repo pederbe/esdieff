@@ -310,7 +310,7 @@ pub(crate) static DESCRIPTORS: [Descriptor; 54] = [
         id: "rfc9880.model.M025/1",
         citations: "RFC 9880 4.7.1;A sdftype-name",
         area: "full.critical-extensions/1",
-        plan: "Recognize the two base special-type selectors; extended-name admission remains unfinished without a closed extension vocabulary.",
+        plan: "Check the complete ASCII spelling of sdfType names in supported Full data descriptions. M028 covers extension meaning independently.",
     },
     Descriptor {
         id: "rfc9880.model.M026/1",

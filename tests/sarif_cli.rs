@@ -99,6 +99,43 @@ fn result<'a>(log: &'a Value, rule: &str) -> &'a Value {
 }
 
 #[test]
+fn check_sarif_retains_the_edition_and_incomplete_ble_failure() {
+    let tree = Tree::new();
+    tree.write(
+        "mapped.sdf.json",
+        r#"{"sdfProperty":{
+            "bad":{"type":"number","sdfProtocolMap":{"ble":{"serviceID":"1809"}}},
+            "unknown":{"sdfRef":true}
+        }}"#,
+    );
+    let check = |format| {
+        run_in(
+            tree.path(),
+            &[
+                "check",
+                "--protocol-mapping",
+                "ble@draft-13",
+                "--format",
+                format,
+                "mapped.sdf.json",
+            ],
+            None,
+        )
+    };
+    let output = check("json");
+    assert_eq!(output.status.code(), Some(1));
+    let json: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let sarif = log(&check("sarif"), 1);
+    let properties = &run_of(&sarif)["properties"];
+    let summary = &properties["protocol_mapping"];
+    assert_eq!(*summary, json["protocol_mapping"]);
+    assert_eq!(summary["edition"], "ble@draft-13");
+    assert_eq!(summary["scope"], "catalogue");
+    assert_eq!(summary["status"], "failed");
+    assert_eq!(summary["complete"], false);
+}
+
+#[test]
 fn check_findings_become_results_with_code_point_regions() {
     let tree = Tree::new();
     tree.write("models/thermo.sdf.json", THERMO);

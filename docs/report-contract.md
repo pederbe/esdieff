@@ -210,6 +210,7 @@ Conditions have stable string `code`, severity (`error`, `warning`, `notice`, `i
 | `interpretation.unresolved` | A requested conclusion depends on an unresolved recorded reading. |
 | `parameter.positive_step` | An applicable established multipleOf is nonpositive; RFC parameter error. |
 | `data.string` / `data.boolean` | Wrong scalar kind for an established full-description or direct-item textual quality, or a data/Property flag; RFC parameter error. |
+| `data.sdf_type_name_syntax` | Full Baseline RFC error for malformed `sdfType` spelling in a supported Full data description. M025 records the spelling assessment and M028 covers unfamiliar meaning. |
 | `data.number` | Wrong JSON kind for an applicable numeric bound or step; RFC parameter error, separate from unavailable numeric capability. |
 | `data.count` | Applicable length/count is not a nonnegative mathematically integral number; RFC parameter error. |
 | `data.enum` | Applicable enum is not a nonempty string array; unavailable decoded string meaning is separate. |
@@ -218,6 +219,12 @@ Conditions have stable string `code`, severity (`error`, `warning`, `notice`, `i
 | `data.map_shape` | An established collection, direct item or named full description has the wrong map shape; RFC parameter error. |
 | `data.number_unavailable` | Exact-number capability needed to assess a numeric parameter is unavailable; scoped operational incompleteness. |
 | `quality.unfamiliar` | Unfamiliar unqualified Quality Name; warning advice, without claiming unregistered status. |
+| `protocol_mapping.container` | An assessed `sdfProtocolMap` is not a map. |
+| `protocol_mapping.ble_map` | A BLE entry or split Property branch is not a map. |
+| `protocol_mapping.ble_placement` | An Action has a BLE entry. |
+| `protocol_mapping.ble_missing_member` / `protocol_mapping.ble_extra_member` | A closed BLE map omits a required member or contains an extra member. |
+| `protocol_mapping.ble_identifier` / `protocol_mapping.ble_event_type` | An identifier is not text or an Event type lies outside the three defined literals. |
+| `protocol_mapping.ble_unavailable` | An effective BLE member or mapping could not be fully read. |
 | `quality.name_syntax` | FullBaseline RFC error for malformed unqualified or qualified Quality Name spelling; M005 remains assessed work. Given Names and opaque value maps are outside this check. |
 | `extension.optional_unsupported` | Informational notice of recognized spellings or selectors whose optional meaning is unsupported at that position. Full locates each occurrence and names its quality. Initial and expanded assessments summarize per source or effective model. Operational basis, without asserting registration. |
 | `extension.critical_unsupported` | A readable critical-feature text list declares meaning the processor does not understand; scoped operational incompleteness. |
@@ -300,6 +307,7 @@ The tables below specify the normative shared check/inspect version-1.0 envelope
 | EffectiveLocation | kind:`"effective"`; root:Id; pointer:string|null (<=8192) | omission:Omission. root identifies the selected effective-document space; no source span is claimed. |
 | SampleLocation | kind:`"sample"`; source_id:Id; pointer:string|null; span:[Bytes,Bytes]|null | omission:Omission. Sample operations use this location kind; source role must be sample. |
 | CheckResult | kind:`"check"` | None. |
+| ProtocolMappingSummary | edition:`"ble@draft-13"`; scope:`"catalogue"\|"selected"`; status:`"not_applicable"\|"passed"\|"failed"\|"undetermined"`; complete:boolean; checked:Count; errors:Count | Top-level `protocol_mapping` is present when requested, including after diagnostic omission. See [BLE mapping checks](#ble-mapping-checks). |
 | InspectSelector | view:`"source"|"effective"`; document:Id; pointer:string (<=8192) | None. The input selector itself must be valid/within semantic selector limits; it is never shortened. |
 | InspectResult | kind:`"inspect"`; view:`"source"|"effective"`; state:`"available"|"partial"|"unavailable"`; root:Id; pointer:string|null; json:any JSON value|null; json_present:boolean; explanations:Explanation[]; omissions:Omission[] | None. For absence/unavailability of a view, json is null and json_present false; a real JSON null view has json_present true. The required flag makes null unambiguous. |
 | Explanation | kind:`"source"|"inherited"|"override"|"deleted"|"default"`; effective:EffectiveLocation; sources:SourceLocation[] | consumer:SourceLocation; default_value:boolean; unavailable_reason:string. consumer identifies an established importing sdfRef and is absent for ordinary source content. default_value identifies an established Boolean default and is absent for other origin kinds. Deleted targets can name absent effective qualities; default explanations can have sources[] when no authored value exists. |
@@ -311,6 +319,35 @@ Inspection does not implicitly request a model assessment. Its one declared `ins
 Check result contains no additional payload beyond shared coverage. Inspection result contains a bounded source/effective selected view, explicit partial/unavailable state and explanations; large content is accessed via library-owned source or explicit CLI inspection output, never automatically included in every check report. Sample result contains separate sample source/selector, tagged `admitted`, `rejected` or `undetermined` conclusion and relevant effective model selector/locations. Authoring result contains generated-document identities/content availability, assessment and fidelity state (`established` or `undetermined`); generated bytes are obtained from owned result accessors or an explicit CLI document output. Its generated catalogue supports the same check and inspection operations. Failed or limited authoring never presents a partial candidate as faithfully completed output.
 
 Report wire types are explicit DTOs, independent of Rust struct layout/private graph/enum serialization. JSON null means the explicitly unavailable/absent field defined by its containing tag, never a generic successful default. Version 1.x permits additive optional fields and condition codes; readers ignore unknown fields and retain unknown codes, and handle integer aggregates without lossy floating-point conversion. Existing required fields, fixed outcome/severity/basis/acquisition/decode values, units and absence semantics cannot change within 1.x. Renaming/removal/type changes need a major version. New operations have new tags: a check/inspect reader rejects an unknown operation before interpreting its result. The sample and author tags have their own pinned operation contracts while preserving check/inspect meanings. Rust views/builders use private fields, nonexhaustive extensible result enums and stable accessors; implementation dependencies and storage remain replaceable. Rust source compatibility is maintained for documented public callers within the supported crate version family, with breaking interface changes explicitly versioned independently of the JSON report.
+
+## BLE mapping checks
+
+`--protocol-mapping ble@draft-13` or the equivalent Rust request adds the
+BLE structural rules from [SDF Protocol Mapping draft 13](https://www.ietf.org/archive/id/draft-ietf-asdf-sdf-protocol-mapping-13.html#appendix-A).
+
+```rust
+use esdieff::{Catalogue, CheckRequest, ProtocolMapping, Report};
+
+fn check_ble(catalogue: &Catalogue) -> Result<Report<'_>, &'static str> {
+    catalogue.check(CheckRequest::new().protocol_mapping(ProtocolMapping::BleDraft13))
+}
+```
+
+`Report::protocol_mapping()` gives the mapping result separately from RFC 9880
+coverage. `checked` counts settled BLE mappings and malformed mapping containers.
+`errors` counts definite BLE findings even when diagnostic detail is omitted.
+`scope` follows `request.scope.kind`, with root and dependency identities in
+`request.scope`. Unfinished BLE work adds one to `outcome.incomplete_checks`.
+A definite error can give `status: "failed"` with `complete: false`. Zero
+applicable mappings gives `not_applicable` only after the scope is settled.
+
+Mapping conditions have an `interpretation` basis with the draft identifier and
+citation. The primary location is effective, and the related source location
+identifies available editable evidence. For a missing member, the effective
+pointer can end at an absent key. The source then points to its authored
+deletion or to the map that needs the key. Unsupported protocol entries keep
+their separate optional meaning notices. Conditions that need an unsupported
+critical feature are deferred.
 
 ## Authored-quality editing report 1.2
 
@@ -389,6 +426,8 @@ Operation `trace` uses version `1.5` under [ADR 0042: Recorded traces with indep
 
 The log has one run. `tool.driver` names `Esdieff` and the crate version, and lists one descriptor per result code in `rules` and one per notification code in `notifications`. Each descriptor has the code as its `id` and short description. Its full description names a condition code's severity and basis kind, which the code keeps, or what a diff classification, undetermined reason or warning code means, and its help text points to the contract that describes the codes. `run.columnKind` is `unicodeCodePoints`. `run.originalUriBaseIds` gives `%SRCROOT%` the invocation directory as a `file` URI ending in `/`, when that directory is known. `run.properties` holds the report's `disposition` and the `omittedResults` and `omittedNotifications` counts described below. The one invocation has `executionSuccessful:true`, because the report was produced, and holds the tool execution notifications.
 
+With a protocol mapping check selected, `run.properties.protocol_mapping` carries the same aggregate summary as the JSON report, even when individual results are omitted.
+
 A check result is a retained condition of severity `error`, `warning` or `notice`, at level `error`, `warning` or `note`, with its code as `ruleId` and its message. Errors come first, then warnings, then notes. A retained `incomplete` condition is a tool execution notification at level `warning` instead, with its code as descriptor, because unfinished checking is not a finding about the model.
 
 The physical location of a check result comes from its primary source location, or else from its first related source location, and the other related locations follow in `relatedLocations`. The artifact URI is the source's file path relative to the invocation directory, with `/` separators, percent-encoded segments, `.` and `..` segments resolved as RFC 3986 resolves them, and the base `%SRCROOT%`, so code scanning finds the files when Esdieff runs from the repository root. A path outside the invocation directory, whether absolute or reached through `..` segments, becomes an absolute `file` URI without a base. The region comes from the retained byte span. `startLine` and `endLine` count lines from 1, where CR, LF and CR LF end a line. `startColumn` and `endColumn` count Unicode code points from 1 within the line, and `endColumn` is the column just past the span. `byteOffset` and `byteLength` give the span itself. A location without a span, such as a source that could not be acquired, is a file-level location whose region is only `startLine:1`, because code scanning requires a start line. An effective location becomes a logical location whose `fullyQualifiedName` is the effective pointer, with properties `view:"effective"` and `document`, the label or else the key of its root document. A source without a UTF-8 file path, such as standard input, has no physical location, and its source pointer becomes a logical location with `view:"source"`.
@@ -413,7 +452,7 @@ The changelog stays within the report byte limit, which it applies on its own li
 
 ## CLI contract
 
-The direct command is `esdieff check [--directory DIR] [--recursive] [--exclude RELATIVE_PATH] [--root INPUT] [--assessment initial-v1|expanded-numeric-v1|expanded-consistency-v1|full-baseline] [--strict-warnings] [--format human|json|sarif] [INPUT...]`.
+The direct command is `esdieff check [--directory DIR] [--recursive] [--exclude RELATIVE_PATH] [--root INPUT] [--assessment initial-v1|expanded-numeric-v1|expanded-consistency-v1|full-baseline] [--protocol-mapping ble@draft-13] [--strict-warnings] [--format human|json|sarif] [INPUT...]`.
 
 At least one positional INPUT or directory request is required. INPUT is an
 explicit file path or `-` for one stdin document. Repeat `--directory DIR` to

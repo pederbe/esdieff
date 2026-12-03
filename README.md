@@ -123,6 +123,7 @@ the report. A CI step therefore fails on anything but a pass.
 | --- | --- |
 | `--root INPUT` | Check this model and the supplied definitions it needs |
 | `--assessment full-baseline` | Check every model requirement Esdieff records from RFC 9880 |
+| `--protocol-mapping ble@draft-13` | Check resolved Bluetooth Low Energy mapping structure against Protocol Mapping draft 13 |
 | `--strict-warnings` | Fail the check on warnings too |
 | `--directory DIR` | Check every file ending in `.sdf.json` in a directory, and with `--recursive` in its subdirectories |
 | `--format json` | Write a JSON report for scripts |

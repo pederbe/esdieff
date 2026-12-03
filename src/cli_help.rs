@@ -72,6 +72,10 @@ const COMMANDS: &[CommandHelp] = &[
                 "Choose checks (default: initial-v1). Profiles are initial-v1,\nexpanded-numeric-v1, expanded-consistency-v1 and full-baseline.",
             ),
             (
+                "--protocol-mapping ble@draft-13",
+                "Also check resolved Bluetooth Low Energy mappings against draft 13.",
+            ),
+            (
                 "--root INPUT",
                 "Check this model and its needed dependencies. Repeat for several roots.\nWithout --root, check every supplied model.",
             ),

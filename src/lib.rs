@@ -28,6 +28,7 @@ mod modified;
 mod numeric;
 mod pattern;
 mod proof;
+mod protocol_mapping;
 mod recorded_extension;
 mod reference;
 mod registry;
@@ -82,6 +83,9 @@ pub use inventory::RequirementDescriptor;
 pub(crate) use json::NumberWork;
 pub use json::{Children, ExactNumber, Field, JsonKind, JsonView};
 pub(crate) use limits::Limits;
+pub use protocol_mapping::{
+    ProtocolMapping, ProtocolMappingScope, ProtocolMappingStatus, ProtocolMappingSummary,
+};
 pub use reference::{ReferenceCondition, ReferenceOmissions, ReferenceRequest, ReferenceResult};
 pub use registry::RegistryKnowledgeView;
 pub use report::{

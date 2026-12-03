@@ -105,6 +105,9 @@ An affordance for invoking a named operation.
 **Event**:
 An affordance for obtaining information about a happening.
 
+**Protocol mapping**:
+An entry in an affordance's `sdfProtocolMap` quality that describes how the affordance maps to operations in one protocol, such as a Bluetooth Low Energy (BLE) service and characteristic. One affordance can carry entries for several protocols. [SDF Protocol Mapping draft 13, Section 3](https://www.ietf.org/archive/id/draft-ietf-asdf-sdf-protocol-mapping-13.html#section-3).
+
 **Grouping**:
 An `sdfObject` or `sdfThing` describing a collection of affordances, directly or through nested groupings.
 
