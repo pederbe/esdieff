@@ -26,6 +26,7 @@ the same path spelling in both places.
 | [`sample`](#sample) | Check one JSON value against one description | [Selected samples](sample-contract.md) |
 | [`generate`](#generate) | Generate test values from model rules | [Generated values](generation-contract.md) |
 | [`trace`](#trace) | Check a log of recorded values | [Recorded traces](trace-contract.md) |
+| [`scim`](#scim) | Check a Device export's SDF links against local models | [SCIM report contract](report-contract.md#scim-device-association-checks) |
 | [`diff`](#diff) | Compare two revisions | [Revision comparison](revision-comparison-contract.md) |
 | [`reference`](#reference) | Write a Markdown reference for a Thing or Object | [Generate a model reference](model-reference.md) |
 | [`schema`](#schema) | Export JSON Schema for one description | [Export JSON Schema](json-schema.md) |
@@ -102,6 +103,44 @@ esdieff trace --document MODEL --trace FILE [--format human|json] MODEL_INPUT...
 
 Checks each entry of the JSON Lines file `FILE` against `MODEL`. `FILE` is a
 path, or `-` for standard input.
+
+## scim
+
+```text
+esdieff scim --edition draft-13 --device FILE [--format human|json] MODEL...
+```
+
+Check where a SCIM Device export's SDF links resolve. From a checkout, run
+the example with the [Device and model files](../examples/scim-device/).
+
+```sh
+esdieff --color never scim --edition draft-13 --device examples/scim-device/device.json \
+    examples/scim-device/thermometer.sdf.json examples/scim-device/heartrate.sdf.json
+```
+
+```text
+SCIM SDF links (draft-13) passed
+Links: 2 total, 2 matched, 0 invalid, 0 undetermined
+0 errors, 0 incomplete checks
+matched at Device "/urn:ietf:params:scim:schemas:extension:sdf:2.0:Device/sdf/0": Matched a supplied Thing or Object
+  Model 1 "examples/scim-device/thermometer.sdf.json" at "/sdfThing/thermometer"
+matched at Device "/urn:ietf:params:scim:schemas:extension:sdf:2.0:Device/sdf/1": Matched a supplied Thing or Object
+  Model 2 "examples/scim-device/heartrate.sdf.json" at "/sdfObject/healthsensor"
+```
+
+Replace the example paths with one Device JSON file and at least one SDF
+model file. A match means there is one Thing or Object at the effective
+coordinate among the supplied models. Include files needed to compose
+references along that path. Esdieff resolves the links offline and omits the
+Device's attribute values from the report. The check covers the association in
+the export and is independent of BLE mapping checks and model assessment.
+
+An export with no SDF extension declaration or object has zero applicable
+links. A declared extension with projected or unassigned links is
+undetermined. Exit 1 indicates an invalid Device shape or link. Exit 3
+indicates an undetermined association, such as a missing or competing model
+contributor, when no definite error was found. Use `--format json` for the
+[versioned report](report-contract.md#scim-device-association-checks).
 
 ## diff
 
@@ -180,11 +219,11 @@ writes the result to `--document-output`. The options match `author`.
 | `-h`, `--help` | Show examples and options for the selected command, or the task overview when used alone. |
 
 `esdieff --version`, on its own, prints the installed version. For `check`,
-`inspect`, `sample`, `generate`, `schema`, `reference` and `trace`, put `--`
+`inspect`, `sample`, `generate`, `schema`, `reference`, `trace` and `scim`, put `--`
 before a positional input path that begins with `-`.
 
 Use `-` for standard input once across the model, sample and trace inputs of a
-command. `diff` never reads standard input.
+command. `diff` and `scim` use local paths.
 
 ## Exit statuses
 

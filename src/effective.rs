@@ -277,6 +277,19 @@ struct Selected<'a> {
     /// a composed target's declaration.
     enclosing: Option<Class>,
 }
+#[derive(Clone, Copy)]
+struct GlobalMatch<'a> {
+    root: SourceId,
+    selected: Selected<'a>,
+}
+
+#[derive(Default)]
+struct GlobalSelection<'a> {
+    found: Option<GlobalMatch<'a>>,
+    conflicts: Vec<JsonView<'a>>,
+    unavailable: Option<(SourceId, Failure)>,
+    malformed_at: Option<SourceId>,
+}
 /// An element of a resolved model: written content, or an arena node of
 /// composed content. Path composition copies a definition from one, and a
 /// target root chain layers them.
@@ -786,6 +799,7 @@ struct SampleJob<'a> {
 struct Resolver<'a> {
     patterns: crate::pattern::MatchingWork,
     sample: bool,
+    require_complete_contributors: bool,
     model: EffectiveModel<'a>,
     work: usize,
     allocation: usize,
@@ -798,6 +812,76 @@ struct Resolver<'a> {
     contributions: Vec<(SourceId, Result<Option<&'a str>, Failure>)>,
     pending_conflicts: Vec<JsonView<'a>>,
     sample_jobs: Vec<SampleJob<'a>>,
+}
+
+/// Direct global-name selection for a SCIM association, sharing one resolver across links.
+pub(crate) struct ScimResolver<'a>(Resolver<'a>);
+
+pub(crate) enum GlobalCoordinate {
+    Missing,
+    Ambiguous([SourceId; 2]),
+    Unavailable {
+        blocked: Option<SourceId>,
+        observed: Option<SourceId>,
+        reason: &'static str,
+    },
+    Limited,
+    Found(SourceId, Option<Class>),
+}
+
+impl<'a> ScimResolver<'a> {
+    pub(crate) fn new(catalogue: &'a Catalogue, work: usize) -> Self {
+        let mut budget = OperationBudget::new(&catalogue.limits);
+        budget.work = work;
+        let mut resolver =
+            Resolver::new(catalogue, SourceId(0), &mut budget, true, Vec::new(), false);
+        resolver.require_complete_contributors = true;
+        Self(resolver)
+    }
+
+    pub(crate) fn charge(&mut self, work: usize, allocation: usize) -> bool {
+        charge(&mut self.0.work, work) && charge(&mut self.0.allocation, allocation)
+    }
+
+    pub(crate) fn used_relocation(&self) -> bool {
+        self.0.model.relocation_interpretation
+    }
+
+    pub(crate) fn select(&mut self, namespace: &str, pointer: &str) -> GlobalCoordinate {
+        let result = match self.0.select_global(namespace, pointer, true) {
+            Ok(result) => result,
+            Err(reason) if reason.is_limit() => return GlobalCoordinate::Limited,
+            Err(reason) => {
+                return GlobalCoordinate::Unavailable {
+                    blocked: None,
+                    observed: None,
+                    reason: reason.reason,
+                };
+            }
+        };
+        if let [first, second, ..] = result.conflicts.as_slice() {
+            return GlobalCoordinate::Ambiguous([first.source_id(), second.source_id()]);
+        }
+        if let Some((source, reason)) = result.unavailable {
+            return if reason.is_limit() {
+                GlobalCoordinate::Limited
+            } else {
+                GlobalCoordinate::Unavailable {
+                    blocked: Some(source),
+                    observed: result.found.map(|found| found.root).or(result.malformed_at),
+                    reason: reason.reason,
+                }
+            };
+        }
+        let Some(found) = result.found else {
+            return GlobalCoordinate::Missing;
+        };
+        let class = match found.selected.position {
+            Position::Vocabulary(Role::Definition(class)) => Some(class),
+            _ => None,
+        };
+        GlobalCoordinate::Found(found.root, class)
+    }
 }
 
 enum ComposeMode<'a, 'view> {
@@ -1312,6 +1396,7 @@ impl<'a> Resolver<'a> {
         Self {
             patterns: std::mem::take(&mut budget.patterns),
             sample,
+            require_complete_contributors: false,
             model: EffectiveModel {
                 catalogue,
                 source,
@@ -2233,96 +2318,135 @@ impl<'a> Resolver<'a> {
             }
         })?;
         if let Some(namespace) = namespace {
-            let catalogue = self.model.catalogue;
-            let mut found: Option<Selected<'a>> = None;
-            let mut unknown = None;
-            let mut conflicts = Vec::new();
-            for source in catalogue.sources() {
-                if !source.role().is_model() {
-                    continue;
-                }
-                let contribution = self.contribution(source.id());
-                let name = match contribution {
-                    Ok(Some(name)) => name,
-                    Ok(None) => continue,
-                    Err(reason) => {
-                        self.unavailable_source(source.id())?;
-                        unknown = Some(reason);
-                        continue;
-                    }
-                };
-                if !charge(&mut self.work, namespace.len() + name.len() + 1) {
-                    return Err(Failure::limit("namespace comparison work limit"));
-                }
-                if namespace != name {
-                    continue;
-                }
-                // Each contributor addresses the element at the pointer in its
-                // resolved model, following ADR 0036: Copied reference relocation.
-                match self.select_resolved(
-                    source
-                        .json()
-                        .require()
-                        .map_err(|_| Failure::reference("contributor unavailable"))?,
-                    &pointer,
-                ) {
-                    Ok(Some(target))
-                        if matches!(
-                            target.position,
-                            Position::Vocabulary(Role::Definition(_) | Role::Data)
-                        ) =>
-                    {
-                        if let Some(previous) = found {
-                            if conflicts.is_empty() {
-                                push(&mut conflicts, previous.written, &mut self.allocation)?;
-                            }
-                            push(&mut conflicts, target.written, &mut self.allocation)?;
-                        } else {
-                            found = Some(target);
-                        }
-                    }
-                    Ok(Some(_)) => {
-                        self.unavailable_source(source.id())?;
-                        unknown = Some(Failure::capability(
-                            "addressed global definition role capability unavailable",
-                        ));
-                    }
-                    Ok(None) => {}
-                    Err(reason) => {
-                        self.unavailable_source(source.id())?;
-                        unknown = Some(reason);
-                    }
-                }
-            }
-            if !conflicts.is_empty() {
-                self.pending_conflicts = conflicts;
+            let result = self.select_global(namespace, &pointer, false)?;
+            if !result.conflicts.is_empty() {
+                self.pending_conflicts = result.conflicts;
                 self.model.dependency_unknown = true;
                 return Err(Failure::new(
                     FailureKind::Ambiguous,
                     "multiple supplied contributors address this global definition",
                 ));
             }
-            if let Some(reason) = unknown {
+            if let Some((_, reason)) = result.unavailable {
                 self.model.dependency_unknown = true;
                 return Err(reason);
             }
-            let target = found.ok_or_else(|| {
+            let target = result.found.ok_or_else(|| {
                 self.model.dependency_unknown = true;
                 Failure::reference("supplied global target unavailable")
             })?;
-            self.need_source(target.written.source_id())?;
+            self.need_source(target.selected.written.source_id())?;
             self.model.dependency_unknown = prior_unknown;
-            Ok(target)
+            Ok(target.selected)
         } else {
             let root = reference
                 .source
                 .json()
                 .require()
                 .map_err(|_| Failure::reference("reference target unavailable"))?;
-            self.select_resolved(root, &pointer)?
+            self.select_resolved(root, &pointer, false)?
                 .ok_or(Failure::reference("reference target unavailable"))
         }
     }
+    /// Find a global coordinate in every supplied contributor's resolved model.
+    /// An external association selects a coordinate without importing its definition.
+    fn select_global(
+        &mut self,
+        namespace: &str,
+        pointer: &str,
+        coordinate_only: bool,
+    ) -> Result<GlobalSelection<'a>, Failure> {
+        let mut result = GlobalSelection::default();
+        for source in self
+            .model
+            .catalogue
+            .sources()
+            .filter(|s| s.role().is_model())
+        {
+            let id = source.id();
+            let name = match self.contribution(id) {
+                Ok(Some(name)) => name,
+                Ok(None) => continue,
+                Err(reason) => {
+                    self.unavailable_source(id)?;
+                    result.unavailable = Some((id, reason));
+                    continue;
+                }
+            };
+            if !charge(&mut self.work, namespace.len() + name.len() + 1) {
+                return Err(Failure::limit("namespace comparison work limit"));
+            }
+            if namespace != name {
+                continue;
+            }
+            let root = source
+                .json()
+                .require()
+                .map_err(|_| Failure::reference("contributor unavailable"))?;
+            let selected = match self.select_resolved(root, pointer, coordinate_only) {
+                Ok(None) => continue,
+                Ok(Some(target)) => {
+                    if coordinate_only
+                        && matches!(target.position, Position::Vocabulary(Role::Definition(_)))
+                        && self.element_kind(target.target) != JsonKind::Map
+                    {
+                        result.malformed_at = Some(id);
+                        Err(Failure::reference(
+                            "selected definition is not a JSON object",
+                        ))
+                    } else if coordinate_only
+                        || matches!(
+                            target.position,
+                            Position::Vocabulary(Role::Definition(_) | Role::Data)
+                        )
+                    {
+                        Ok(target)
+                    } else {
+                        Err(Failure::capability(
+                            "addressed global definition role capability unavailable",
+                        ))
+                    }
+                }
+                Err(reason) => Err(reason),
+            };
+            match selected {
+                Ok(selected) => {
+                    if let Some(previous) = result.found {
+                        if result.conflicts.is_empty() {
+                            push(
+                                &mut result.conflicts,
+                                previous.selected.written,
+                                &mut self.allocation,
+                            )?;
+                        }
+                        push(
+                            &mut result.conflicts,
+                            selected.written,
+                            &mut self.allocation,
+                        )?;
+                        if coordinate_only {
+                            return Ok(result);
+                        }
+                    } else {
+                        result.found = Some(GlobalMatch { root: id, selected });
+                    }
+                }
+                Err(reason) => {
+                    self.unavailable_source(id)?;
+                    result.unavailable = Some((id, reason));
+                }
+            }
+        }
+        Ok(result)
+    }
+
+    fn element_kind(&self, element: Element<'a>) -> JsonKind {
+        match element {
+            Element::Written(view) => view.kind(),
+            Element::Composed(node) => self.model.nodes[node].source.kind(),
+        }
+    }
+
     /// Selects `pointer` in the resolved model of the document rooted at `root`.
     /// Each `sdfRef` on the path is composed before descending, in a detached copy
     /// that the requested traversal never visits. The target's own `sdfRef` stays
@@ -2332,6 +2456,7 @@ impl<'a> Resolver<'a> {
         &mut self,
         root: JsonView<'a>,
         pointer: &str,
+        coordinate_only: bool,
     ) -> Result<Option<Selected<'a>>, Failure> {
         let malformed = Failure::reference("reference target unavailable");
         let mut position = Position::Vocabulary(Role::Document);
@@ -2353,6 +2478,19 @@ impl<'a> Resolver<'a> {
             {
                 return Err(Failure::limit(
                     "reference selector work or allocation limit",
+                ));
+            }
+            if coordinate_only
+                && matches!(
+                    position,
+                    Position::Named(Role::Definition(_))
+                        | Position::Vocabulary(Role::Definition(_))
+                )
+                && self.element_kind(composed.map_or(Element::Written(view), Element::Composed))
+                    != JsonKind::Map
+            {
+                return Err(Failure::reference(
+                    "definition or group on the target path is not a JSON object",
                 ));
             }
             if let Position::Vocabulary(role) = position
@@ -2442,7 +2580,14 @@ impl<'a> Resolver<'a> {
         }
         let target = match composed {
             Some(node) => {
-                if self.composed_only(node, written)? {
+                let relocated = if coordinate_only {
+                    written.is_none_or(|written| {
+                        written.kind() != self.model.nodes[node].source.kind()
+                    })
+                } else {
+                    self.composed_only(node, written)?
+                };
+                if relocated {
                     self.model.relocation_interpretation = true;
                 }
                 Element::Composed(node)
@@ -2710,35 +2855,13 @@ impl<'a> Resolver<'a> {
         {
             return Err(Failure::limit("reference decoding limit"));
         }
-        let mut bytes = Vec::with_capacity(text.len());
-        let raw = &text.as_bytes()[1..];
-        let mut i = 0;
-        while i < raw.len() {
-            if raw[i] == b'%' {
-                let a = *raw
-                    .get(i + 1)
-                    .ok_or(Failure::reference("reference fragment unavailable"))?;
-                let b = *raw
-                    .get(i + 2)
-                    .ok_or(Failure::reference("reference fragment unavailable"))?;
-                let hex = |v: u8| (v as char).to_digit(16).map(|n| n as u8);
-                bytes.push(
-                    hex(a)
-                        .zip(hex(b))
-                        .map(|(a, b)| a * 16 + b)
-                        .ok_or(Failure::reference("reference fragment unavailable"))?,
-                );
-                i += 3;
-            } else {
-                bytes.push(raw[i]);
-                i += 1;
-            }
-        }
-        let pointer = std::str::from_utf8(&bytes)
+        let bytes = crate::uri::decode_fragment(&text[1..])
+            .ok_or(Failure::reference("reference fragment unavailable"))?;
+        let pointer = String::from_utf8(bytes)
             .map_err(|_| Failure::reference("reference fragment unavailable"))?;
-        crate::json::validate_pointer(pointer)
+        crate::json::validate_pointer(&pointer)
             .map_err(|_| Failure::reference("reference fragment unavailable"))?;
-        Ok(pointer.to_owned())
+        Ok(pointer)
     }
     /// Selects an inspection selector in the document as written.
     fn select_inspected(
@@ -2811,6 +2934,11 @@ impl<'a> Resolver<'a> {
     }
     fn contribution_uncached(&mut self, id: SourceId) -> Result<Option<&'a str>, Failure> {
         let source = self.model.catalogue.source(id).expect("catalogue source");
+        if self.require_complete_contributors && !source.complete {
+            return Err(Failure::reference(
+                "possible namespace contribution unavailable",
+            ));
+        }
         let root = source
             .json()
             .require()
@@ -3213,7 +3341,7 @@ impl<'a> Resolver<'a> {
             .ok_or(Failure::reference("reference target unavailable"))?;
         // A relocated target that a patch deleted is missing, with no fallback.
         let relocated = self
-            .select_resolved(root, &pointer)?
+            .select_resolved(root, &pointer, false)?
             .ok_or(Failure::reference("reference target unavailable"))?;
         Ok((relocated, Some((document, pointer))))
     }

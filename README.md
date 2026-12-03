@@ -114,6 +114,9 @@ Check every model in a directory from a script or CI job.
 esdieff check --directory models --recursive --strict-warnings
 ```
 
+Check the SDF links in a [SCIM Device export](https://esdieff.com/docs/command-line#scim)
+against local model files.
+
 Commands exit with status 0 when the work passed, 1 when a finding failed it,
 2 for an invalid invocation, 3 when some work could not be settled, such as a
 missing model file or dependency, and 4 when a host or output operation failed, such as writing

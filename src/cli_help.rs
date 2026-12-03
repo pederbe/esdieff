@@ -227,6 +227,27 @@ const COMMANDS: &[CommandHelp] = &[
         notes: "Each entry is checked independently. Use - only once across model and trace\ninputs to read standard input.",
     },
     CommandHelp {
+        name: "scim",
+        summary: "Check SCIM Device links against supplied SDF models.",
+        usage: &["scim --edition draft-13 --device FILE [--format human|json] MODEL..."],
+        examples: &[(
+            "Check a Device export against its model files",
+            "scim --edition draft-13 --device device.json thermometer.sdf.json heartrate.sdf.json",
+        )],
+        options: &[
+            (
+                "--edition draft-13",
+                "Select the SCIM SDF extension edition.",
+            ),
+            ("--device FILE", "Read one local SCIM Device JSON file."),
+            (
+                "--format human|json",
+                "Choose the report format (default: human).",
+            ),
+        ],
+        notes: "Supply at least one local model file. Links are checked offline and their values\nare omitted from the report.",
+    },
+    CommandHelp {
         name: "diff",
         summary: "Compare two model revisions and identify compatibility changes.",
         usage: &["diff --old PATH --new PATH [OPTIONS]"],
