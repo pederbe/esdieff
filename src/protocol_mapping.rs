@@ -15,6 +15,13 @@ impl ProtocolMapping {
             Self::BleDraft13 => "ble@draft-13",
         }
     }
+
+    /// The Internet-Draft title and revision for human reports.
+    pub fn document_revision(self) -> &'static str {
+        match self {
+            Self::BleDraft13 => "SDF Protocol Mapping Internet-Draft, revision 13",
+        }
+    }
 }
 
 impl FromStr for ProtocolMapping {

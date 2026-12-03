@@ -91,7 +91,7 @@ Errors: 0 · warnings: 0 · notices: 0 · unfinished authoring units: 0
 <span class="m">Diagnostic details omitted:</span> 0
 
 <b><span class="h">Details:</span></b>
-<span class="m">Broader RFC coverage:</span> partial
+<span class="m">Recorded RFC 9880 model coverage:</span> partial
 <span class="m">Baseline: rfc9880/base-1</span>
 <span class="m">Selected generated root: 2</span>
 <span class="m">Dependency sources: 1</span>
@@ -146,7 +146,7 @@ The thermostat keeps its link to the capabilities document and overrides only th
 <span class="m">Complete:</span> true
 <span class="m">Errors:</span> 0 · <span class="m">warnings:</span> 0 · <span class="m">notices:</span> 0 · <span class="m">incomplete checks:</span> 0
 <span class="m">Scope:</span> selected
-<span class="m">Broader RFC coverage:</span> partial
+<span class="m">Recorded RFC 9880 model coverage:</span> partial
 <span class="m">Input:</span> "climate-unit.sdf.json" (source 1)
 
 <b><span class="h">Inspection</span></b> effective at "/sdfThing/ClimateUnit/sdfObject/thermostat/sdfProperty/targetTemperature":
@@ -213,7 +213,7 @@ Errors: 0 · warnings: 0 · notices: 0 · unfinished editing units: 0
 <span class="m">Diagnostic details omitted:</span> 0
 
 <b><span class="h">Details:</span></b>
-<span class="m">Broader RFC coverage:</span> partial
+<span class="m">Recorded RFC 9880 model coverage:</span> partial
 <span class="m">Substitution: source 1 with generated source 2</span>
 <span class="m">Root sources: [2]</span>
 <span class="m">Dependency sources: []</span>

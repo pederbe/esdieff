@@ -75,7 +75,7 @@ Interface scope: effective Things and Objects, including inherited content. Stan
     later document /sdfObject/Thermostat/sdfProperty/targetTemperature/description
 </code></pre>
 
-Esdieff takes the side of the **client**, the app or controller that talks to the device. Each difference is classified by what it means for a client built against the earlier revision:
+This example uses the default **client** perspective. Esdieff classifies each difference by what it means for an app or controller built against the earlier model. Use the [implementer perspective](../revision-comparison-contract.md#comparison-perspective) to check existing device implementations.
 
 - **Breaking** means such a client can be surprised. Raising the maximum looks harmless for values the client writes, but the property is also readable, and a device may now report 35 where the client expects at most 30. The **witness** line shows the concrete value that proves it: `35` was rejected before and is admitted now, in the direction the device supplies.
 - **Compatible** means the difference preserves client interactions, as with a changed description.

@@ -92,7 +92,7 @@ _Avoid_: sdfThing when referring to the physical item.
 A network interaction opportunity described by the model: a Property, Action, or Event.
 
 **Context**:
-A named data description of non-interactive metadata under an `sdfObject` or `sdfThing`, such as a serial number, installation location or calibration offset. The [Context extension draft](https://www.ietf.org/archive/id/draft-ietf-asdf-sdf-nonaffordance-06.txt) defines it separately from affordances.
+A named data description of non-interactive metadata under an `sdfObject` or `sdfThing`, such as a serial number, installation location or calibration offset. The [SDF Extension for Non-Affordance Information Internet-Draft, revision 06](https://www.ietf.org/archive/id/draft-ietf-asdf-sdf-nonaffordance-06.txt) defines it separately from affordances.
 _Avoid_: Read-only Property, device interaction, processing context.
 
 **Property**:
@@ -106,7 +106,7 @@ An affordance for invoking a named operation.
 An affordance for obtaining information about a happening.
 
 **Protocol mapping**:
-An entry in an affordance's `sdfProtocolMap` quality that describes how the affordance maps to operations in one protocol, such as a Bluetooth Low Energy (BLE) service and characteristic. One affordance can carry entries for several protocols. [SDF Protocol Mapping draft 13, Section 3](https://www.ietf.org/archive/id/draft-ietf-asdf-sdf-protocol-mapping-13.html#section-3).
+An entry keyed by protocol in the `sdfProtocolMap` quality of a Property, Action, or Event definition, including a reusable definition. It describes the operations for that protocol, and the same map can hold entries for several protocols. [SDF Protocol Mapping Internet-Draft, revision 13, Sections 3 and 3.2](https://www.ietf.org/archive/id/draft-ietf-asdf-sdf-protocol-mapping-13.html#section-3).
 
 **Grouping**:
 An `sdfObject` or `sdfThing` describing a collection of affordances, directly or through nested groupings.
@@ -496,7 +496,7 @@ A document selected as the starting point of an SDF model under examination.
 Model checking whose scope includes every document in the supplied catalogue, including unused definitions.
 
 **Selected-model check**:
-Model checking whose scope starts from selected root documents and includes the dependencies needed for the checks.
+Model checking that independently assesses the selected root documents and assesses the dependency content needed by those roots.
 
 **Check plan**:
 Saved model and sample source identities and ordered named checking and Revision comparison requests for a repeatable catalogue workflow.
@@ -684,7 +684,7 @@ A companion document describing how abstract SDF concepts map to network interac
 
 ## Draft extension vocabulary
 
-These terms come from the named Internet-Drafts. Context is defined under [Things and interactions](#things-and-interactions); its recorded revision-06 support is described in [the Context contract](docs/context-contract.md). Link value support is described in [the sample contract](docs/sample-contract.md#conventional-abstract-samples). The remaining draft terms retain their own support limits in [the model coverage boundaries](docs/model-coverage-boundaries.md).
+These terms come from the named Internet-Drafts. See the [Context contract](docs/context-contract.md) for Context support, the [sample contract](docs/sample-contract.md#conventional-abstract-samples) for link values, and the [report contract](docs/report-contract.md#scim-device-association-checks) for SCIM Device model references. The [model coverage boundaries](docs/model-coverage-boundaries.md) describe the remaining limits.
 
 **Supplement**:
 A companion document supplying amendments to an SDF model, proposed in the expired [SDF Supplements draft, revision 01](https://www.ietf.org/archive/id/draft-ietf-asdf-sdf-mapping-01.html#section-4).
@@ -693,8 +693,11 @@ A companion document supplying amendments to an SDF model, proposed in the expir
 The abstract model resulting from applying a Supplement to a copy of an SDF model. The Supplements draft distinguishes this operation from `sdfRef` resolution and instantiation.
 
 **Link value**:
-A runtime JSON map representing a Web Link under `sdfType: "link"` in [Link sdfType, revision 02](https://www.ietf.org/archive/id/draft-ietf-asdf-sdftype-link-02.html#section-2). Its lowercase members are named after Web Link target attributes, and `href` carries the target. Esdieff checks link values under [ADR 0060: Link sdfType draft support](docs/adr/0060-link-sdftype-draft-support.md) without following them.
+A runtime JSON map representing a Web Link under `sdfType: "link"` in [An sdfType for Links, revision 02](https://www.ietf.org/archive/id/draft-ietf-asdf-sdftype-link-02.html#section-2). Its lowercase members are named after Web Link target attributes, and `href` carries the target. Esdieff checks link values under [ADR 0060: Link sdfType draft support](docs/adr/0060-link-sdftype-draft-support.md) without following them.
 _Avoid_: `sdfRef`, which reuses a definition during model composition.
+
+**SCIM Device model reference**:
+A URI string in the `sdf` attribute of the SCIM Device extension defined by the [SDF Protocol Mapping Internet-Draft, revision 13, Section 5](https://www.ietf.org/archive/id/draft-ietf-asdf-sdf-protocol-mapping-13.html#section-5). Esdieff resolves it as a global name for an `sdfThing` or `sdfObject` in the supplied SDF documents.
 
 ## Conformance
 

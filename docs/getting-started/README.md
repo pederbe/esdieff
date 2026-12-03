@@ -149,7 +149,7 @@ Next, check the model itself. `--assessment full-baseline` requests every model 
 <span class="m">Complete:</span> true
 <span class="m">Errors:</span> 0 · <span class="m">warnings:</span> 0 · <span class="m">notices:</span> 0 · <span class="m">incomplete checks:</span> 0
 <span class="m">Scope:</span> catalogue
-<span class="m">Broader RFC coverage:</span> complete
+<span class="m">Recorded RFC 9880 model coverage:</span> complete
 <span class="m">Input:</span> "thermostat.sdf.json" (source 1)
 <span class="m">Diagnostic details omitted:</span> 0
 

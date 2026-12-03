@@ -26,8 +26,8 @@ the same path spelling in both places.
 | [`sample`](#sample) | Check one JSON value against one description | [Selected samples](sample-contract.md) |
 | [`generate`](#generate) | Generate test values from model rules | [Generated values](generation-contract.md) |
 | [`trace`](#trace) | Check a log of recorded values | [Recorded traces](trace-contract.md) |
-| [`scim`](#scim) | Check a Device export's SDF links against local models | [SCIM report contract](report-contract.md#scim-device-association-checks) |
-| [`diff`](#diff) | Compare two revisions | [Revision comparison](revision-comparison-contract.md) |
+| [`scim`](#scim) | Resolve SDF model references in a SCIM Device export | [SCIM report contract](report-contract.md#scim-device-association-checks) |
+| [`diff`](#diff) | Compare two model revisions | [Revision comparison](revision-comparison-contract.md) |
 | [`reference`](#reference) | Write a Markdown reference for a Thing or Object | [Generate a model reference](model-reference.md) |
 | [`schema`](#schema) | Export JSON Schema for one description | [Export JSON Schema](json-schema.md) |
 | [`author`](#author) | Compose a new `sdfThing` from reusable definitions | [Composed sdfThing authoring](authoring-contract.md) |
@@ -45,9 +45,9 @@ required. `INPUT` is a file path, or `-` for one document on standard input.
 
 | Option | Meaning |
 | --- | --- |
-| `--root INPUT` | Check this document and the dependencies it needs. Without it, every supplied model document is checked. |
+| `--root INPUT` | Check the selected root document and the dependency content it uses. Repeat for more roots. Omit to check every supplied document independently. |
 | `--assessment PROFILE` | Choose how much to check. The default is `initial-v1`. [Choose how much to check](guides/inspect-and-check.md#choose-how-much-to-check) describes the profiles. |
-| `--protocol-mapping ble@draft-13` | Add a [resolved Bluetooth Low Energy mapping check](guides/inspect-and-check.md#check-bluetooth-low-energy-mappings) against Protocol Mapping draft 13. |
+| `--protocol-mapping ble@draft-13` | Add a [Bluetooth Low Energy mapping structure check](guides/inspect-and-check.md#check-bluetooth-low-energy-mappings) against [revision 13 of the SDF Protocol Mapping Internet-Draft](https://www.ietf.org/archive/id/draft-ietf-asdf-sdf-protocol-mapping-13.html#section-4.1). |
 | `--strict-warnings` | Fail the check on warnings as well as errors. |
 | `--directory DIR` | Select the regular files directly in `DIR` whose names end in `.sdf.json`. Repeat it for several directories. |
 | `--recursive` | Descend into the subdirectories of every supplied directory, including hidden entries. |
@@ -110,8 +110,11 @@ path, or `-` for standard input.
 esdieff scim --edition draft-13 --device FILE [--format human|json] MODEL...
 ```
 
-Check where a SCIM Device export's SDF links resolve. From a checkout, run
-the example with the [Device and model files](../examples/scim-device/).
+Check where the SDF model references in a System for Cross-Domain Identity
+Management (SCIM) Device export resolve. `--edition draft-13` selects the
+SCIM extension defined in [SDF Protocol Mapping Internet-Draft, revision 13,
+Section 5](https://www.ietf.org/archive/id/draft-ietf-asdf-sdf-protocol-mapping-13.html#section-5).
+From a checkout, run the example with the [Device and model files](../examples/scim-device/).
 
 ```sh
 esdieff --color never scim --edition draft-13 --device examples/scim-device/device.json \
@@ -119,25 +122,26 @@ esdieff --color never scim --edition draft-13 --device examples/scim-device/devi
 ```
 
 ```text
-SCIM SDF links (draft-13) passed
-Links: 2 total, 2 matched, 0 invalid, 0 undetermined
+SCIM Device model references passed
+Rules: SDF Protocol Mapping, revision 13 (draft-13)
+References: 2 total, 2 matched, 0 invalid, 0 undetermined
 0 errors, 0 incomplete checks
-matched at Device "/urn:ietf:params:scim:schemas:extension:sdf:2.0:Device/sdf/0": Matched a supplied Thing or Object
+matched at Device "/urn:ietf:params:scim:schemas:extension:sdf:2.0:Device/sdf/0": Matched a supplied sdfThing or sdfObject definition
   Model 1 "examples/scim-device/thermometer.sdf.json" at "/sdfThing/thermometer"
-matched at Device "/urn:ietf:params:scim:schemas:extension:sdf:2.0:Device/sdf/1": Matched a supplied Thing or Object
+matched at Device "/urn:ietf:params:scim:schemas:extension:sdf:2.0:Device/sdf/1": Matched a supplied sdfThing or sdfObject definition
   Model 2 "examples/scim-device/heartrate.sdf.json" at "/sdfObject/healthsensor"
 ```
 
 Replace the example paths with one Device JSON file and at least one SDF
-model file. A match means there is one Thing or Object at the effective
-coordinate among the supplied models. Include files needed to compose
-references along that path. Esdieff resolves the links offline and omits the
-Device's attribute values from the report. The check covers the association in
-the export and is independent of BLE mapping checks and model assessment.
+document. A match identifies a unique effective `sdfThing` or `sdfObject`
+in the supplied documents. Include the documents needed to resolve `sdfRef`
+along that path. Esdieff resolves the model references offline and omits the
+Device's attribute values from the report. The result covers the associations
+in the export. BLE mapping structure and model assessment have separate checks.
 
 An export with no SDF extension declaration or object has zero applicable
-links. A declared extension with projected or unassigned links is
-undetermined. Exit 1 indicates an invalid Device shape or link. Exit 3
+references. A declared extension with projected or unassigned references is
+undetermined. Exit 1 indicates an invalid Device shape or reference. Exit 3
 indicates an undetermined association, such as a missing or competing model
 contributor, when no definite error was found. Use `--format json` for the
 [versioned report](report-contract.md#scim-device-association-checks).
@@ -148,7 +152,7 @@ contributor, when no definite error was found. Use `--format json` for the
 esdieff diff --old PATH --new PATH [--recursive] [--exclude RELATIVE_PATH] [--perspective client|implementer] [--acknowledged FILE] [--acknowledgements-output FILE] [--replace-acknowledgements] [--format human|json|sarif|markdown]
 ```
 
-Compares an earlier and a later revision. Both paths are files or both are
+Compares an earlier and a later model revision. Both paths are files or both are
 directories, and directories pair their documents by relative path.
 
 | Option | Meaning |

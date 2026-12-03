@@ -2,7 +2,7 @@
 [1mComplete:[0m true
 [1mErrors:[0m 0 · [1mwarnings:[0m 0 · [1mnotices:[0m 0 · [1mincomplete checks:[0m 0
 [1mScope:[0m catalogue
-[1mBroader RFC coverage:[0m partial
+[1mRecorded RFC 9880 model coverage:[0m partial
 [38;2;112;120;140mRequested assessment: esdieff.initial/1[0m
 [38;2;112;120;140mBaseline: rfc9880/base-1 (RFC 9880)[0m
 [38;2;112;120;140mAcceptance restrictions: A001, A002; strict warnings: false[0m

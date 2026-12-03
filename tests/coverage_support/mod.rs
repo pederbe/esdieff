@@ -430,7 +430,11 @@ pub fn assert_initial_completion(catalogue: &Catalogue, selected: Option<&str>) 
             serde_json::json!([catalogue.source_id(key).unwrap().get()])
         );
     }
-    assert!(report.to_human().contains("Broader RFC coverage: partial"));
+    assert!(
+        report
+            .to_human()
+            .contains("Recorded RFC 9880 model coverage: partial")
+    );
 }
 
 /// Stable semantic signature excludes human wording and optional detail ordering.

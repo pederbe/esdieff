@@ -126,10 +126,12 @@ profile supported by direct `check`, defaulting to `initial-v1`.
 uses the native profile defaults.
 
 Set `"protocol_mapping": "ble@draft-13"` on a model case to check Bluetooth
-Low Energy (BLE) mapping structure using the same rules as
-`check --protocol-mapping ble@draft-13`. The case's `scope` also applies to the
-mapping check. Omit the field for an ordinary model check. Each supported
-edition has its own selector, and an unavailable edition is a configuration
+Low Energy (BLE) mapping structure under [revision 13 of the SDF Protocol
+Mapping Internet-Draft](https://www.ietf.org/archive/id/draft-ietf-asdf-sdf-protocol-mapping-13.html#section-4.1),
+using the same rules as `check --protocol-mapping ble@draft-13`. The case's
+`scope` also applies to the mapping check. Omit the
+field for an ordinary model check. Each supported edition has its own
+selector, and an unavailable edition is a configuration
 error. To replay a historical check exactly, use the same Esdieff release as
 well as the same plan and input documents. See the [BLE mapping check
 contract](report-contract.md#ble-mapping-checks).

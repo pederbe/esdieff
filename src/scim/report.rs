@@ -74,12 +74,13 @@ impl ScimResult<'_> {
 
     pub fn to_human_with_style(&self, style: HumanStyle) -> String {
         let mut text = HumanText::new(style);
-        text.heading("SCIM SDF links");
-        text.push_str(&format!(" ({}) ", self.edition.as_str()));
+        text.heading("SCIM Device model references");
+        text.push(' ');
         let disposition = self.disposition();
         text.status(Role::disposition(disposition), disposition.as_str());
         text.push_str(&format!(
-            "\nLinks: {} total, {} matched, {} invalid, {} undetermined\n{} errors, {} incomplete checks\n",
+            "\nRules: {} ({})\nReferences: {} total, {} matched, {} invalid, {} undetermined\n{} errors, {} incomplete checks\n",
+            self.edition.document_revision(), self.edition.as_str(),
             self.counts.total, self.counts.matched, self.counts.invalid, self.counts.undetermined,
             self.errors, self.incomplete_checks,
         ));
