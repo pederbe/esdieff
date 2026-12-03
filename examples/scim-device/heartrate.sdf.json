@@ -1,0 +1,5 @@
+{
+  "namespace": {"heart": "https://example.com/heartrate"},
+  "defaultNamespace": "heart",
+  "sdfObject": {"healthsensor": {}}
+}

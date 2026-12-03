@@ -12,6 +12,7 @@ const COMMANDS: &[&str] = &[
     "sample",
     "generate",
     "trace",
+    "scim",
     "diff",
     "reference",
     "schema",
@@ -55,6 +56,18 @@ impl Files {
                 include_str!("../examples/context-authoring/edits.json"),
             ),
             ("value.json", "21.5"),
+            (
+                "device.json",
+                include_str!("../examples/scim-device/device.json"),
+            ),
+            (
+                "thermometer.sdf.json",
+                include_str!("../examples/scim-device/thermometer.sdf.json"),
+            ),
+            (
+                "heartrate.sdf.json",
+                include_str!("../examples/scim-device/heartrate.sdf.json"),
+            ),
             (
                 "readings.jsonl",
                 "{\"kind\":\"property\",\"pointer\":\"/sdfProperty/temperature\",\"value\":21.5}\n",

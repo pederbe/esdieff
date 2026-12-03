@@ -24,6 +24,7 @@ mod edit_cli;
 mod generate_cli;
 mod reference_cli;
 mod schema_cli;
+mod scim_cli;
 mod terminal_palette;
 mod trace_cli;
 use cli_style::ColorMode;
@@ -126,7 +127,7 @@ fn parse<'a>(
     })?;
     if !matches!(command, "check" | "inspect" | "sample") {
         return Err(usage(
-            "unknown command; use check, inspect, sample, generate, schema, reference, trace, author, edit or diff",
+            "unknown command; use check, inspect, sample, generate, schema, reference, trace, scim, author, edit or diff",
         ));
     }
     let mut options = Options {
@@ -502,6 +503,9 @@ fn run(args: &[OsString], color: &mut ColorMode) -> Result<u8, (u8, String)> {
     }
     if args.first().is_some_and(|arg| arg == "trace") {
         return trace_cli::run(args, color);
+    }
+    if args.first().is_some_and(|arg| arg == "scim") {
+        return scim_cli::run(args, color);
     }
     let Some(options) = parse(args, color)? else {
         return emit_help(*color, args.first().and_then(|value| value.to_str()));

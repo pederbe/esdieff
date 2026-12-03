@@ -520,9 +520,8 @@ impl Source {
             parsed,
         }
     }
-    /// One line of a Recorded trace, decoded on its own, as a Sample source with the trace
-    /// file's identity. Its spans are offsets within the line.
-    pub(crate) fn trace_line(id: SourceId, bytes: Vec<u8>, parsed: crate::json::Parsed) -> Self {
+    /// An independently decoded JSON input with request-local identity.
+    pub(crate) fn detached_json(id: SourceId, bytes: Vec<u8>, parsed: crate::json::Parsed) -> Self {
         Self {
             role: SourceRole::Sample,
             original: true,

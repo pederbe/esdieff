@@ -323,7 +323,7 @@ impl Catalogue {
             return Err("report cannot retain its mandatory envelope");
         }
         let id = SourceId(self.attempt_count() as u32 + 1);
-        let mut file = Source::trace_line(id, Vec::new(), crate::json::Parsed::unavailable());
+        let mut file = Source::detached_json(id, Vec::new(), crate::json::Parsed::unavailable());
         file.key = request.key.to_owned();
         file.label = request.label.map(str::to_owned);
         file.label_omitted = request.label_omitted;

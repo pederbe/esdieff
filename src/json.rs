@@ -63,6 +63,7 @@ pub(crate) struct Parsed {
     pub(crate) rejected: bool,
     pub(crate) issue_count: usize,
     pub(crate) errors: usize,
+    pub(crate) limited: bool,
     pub(crate) allocation_issue: Option<Issue>,
     pub(crate) omitted_details: OmissionCauses,
 }
@@ -513,6 +514,7 @@ impl Parsed {
             rejected: false,
             issue_count: 0,
             errors: 0,
+            limited: false,
             allocation_issue: None,
             omitted_details: OmissionCauses::default(),
         }
@@ -576,6 +578,7 @@ fn parse_mode(
 ) -> Parsed {
     let mut parsed = Parsed::unavailable();
     if charge(&mut budget.work, bytes.len(), "decoding work limit").is_err() {
+        parsed.limited = true;
         parsed.issue(
             budget,
             "operation.limit",
@@ -634,6 +637,7 @@ fn parse_mode(
             parser.parsed.rejected = true;
         }
         Err("EOF") => {
+            parser.parsed.limited = true;
             parser.parsed.issue(
                 parser.budget,
                 "operation.limit",
@@ -643,6 +647,7 @@ fn parse_mode(
             );
         }
         Err(reason) => {
+            parser.parsed.limited = true;
             parser.parsed.issue(
                 parser.budget,
                 "operation.limit",

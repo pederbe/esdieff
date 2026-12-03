@@ -39,6 +39,7 @@ mod sample;
 mod sarif;
 mod scalar;
 mod schema;
+mod scim;
 mod source;
 mod structure;
 mod terminal_palette;
@@ -98,6 +99,10 @@ pub use sample::{
     SampleMeaningArea, SampleMeaningConclusion, SampleRequest, SampleResult,
 };
 pub use schema::{SCHEMA_CONTRACT, SCHEMA_DIALECT, SchemaRequest, SchemaResult};
+pub use scim::{
+    SCIM_CONTRACT, ScimEdition, ScimEntry, ScimLinkCounts, ScimRequest, ScimResult, ScimStatus,
+    ScimTarget,
+};
 pub use source::{Acquisition, Catalogue, Source, SourceId, SourceInput, SourceRole};
 pub use trace::{
     TRACE_CONTRACT, TraceCondition, TraceEntry, TraceOutcome, TraceRequest, TraceResult,

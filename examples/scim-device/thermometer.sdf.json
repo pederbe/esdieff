@@ -1,0 +1,5 @@
+{
+  "namespace": {"temp": "https://example.com/thermometer"},
+  "defaultNamespace": "temp",
+  "sdfThing": {"thermometer": {}}
+}

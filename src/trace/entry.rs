@@ -135,7 +135,7 @@ impl<'s, 'm> Selectors<'s, 'm> {
         decoding.work = catalogue.decoding_work_remaining;
         decoding.numeric = catalogue.numeric_remaining;
         let parsed = json::parse_value(line.bytes, true, limits, &mut decoding);
-        let source = Source::trace_line(line.id, line.bytes.to_vec(), parsed);
+        let source = Source::detached_json(line.id, line.bytes.to_vec(), parsed);
         let mut checked = Checked {
             entry: Entry {
                 line: line.number,

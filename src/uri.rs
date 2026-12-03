@@ -83,6 +83,21 @@ pub(crate) fn valid_relative_reference(text: &str) -> bool {
 pub(crate) fn valid_resource_reference(text: &str) -> bool {
     valid_relative_reference_with(text, ipv6_literal_bounded)
 }
+/// Percent-decode a fragment without its leading hash. The caller budgets the
+/// scan and interprets the bytes in the selected fragment syntax.
+pub(crate) fn decode_fragment(fragment: &str) -> Option<Vec<u8>> {
+    let mut decoded = Vec::with_capacity(fragment.len());
+    let mut bytes = fragment.bytes();
+    let hex = |byte: u8| char::from(byte).to_digit(16).map(|digit| digit as u8);
+    while let Some(byte) = bytes.next() {
+        decoded.push(if byte == b'%' {
+            hex(bytes.next()?)? * 16 + hex(bytes.next()?)?
+        } else {
+            byte
+        });
+    }
+    Some(decoded)
+}
 fn valid_relative_reference_with(text: &str, ipv6: impl Fn(&str) -> bool + Copy) -> bool {
     let (head, fragment) = text
         .split_once('#')
