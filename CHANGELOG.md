@@ -2,6 +2,24 @@
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-07
+
+### Added
+
+- Check edition-pinned BLE mappings and sdfType names ([#177](https://github.com/pederbe/esdieff/pull/177))
+- Check SCIM Device links against supplied models ([#178](https://github.com/pederbe/esdieff/pull/178))
+
+### Fixed
+
+- Clarify SDF draft revisions and model check scope ([#179](https://github.com/pederbe/esdieff/pull/179))
+
+### Dependencies
+
+- Update jsonschema, node, sha2 ([#163](https://github.com/pederbe/esdieff/pull/163))
+- Update homebrew/actions, hotpath, jsonschema ([#169](https://github.com/pederbe/esdieff/pull/169))
+- Restore compatibility with serde_json updates ([#184](https://github.com/pederbe/esdieff/pull/184))
+
+
 ## [0.5.2] - 2026-11-30
 
 ### Dependencies
