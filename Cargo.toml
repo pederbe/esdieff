@@ -14,9 +14,9 @@ include = ["src/**", "examples/**", "tests/**", "Cargo.toml", "Cargo.lock", "REA
 
 [dependencies]
 corvus-regex-ecma262 = "=0.2.7"
-serde_json = { version = "=1.0.154", features = ["raw_value"] }
+serde_json = { version = "=1.0.157", features = ["raw_value"] }
 same-file = "=1.0.6"
-hotpath = { version = "=0.33.2", optional = true }
+hotpath = { version = "=0.33.3", optional = true }
 
 # Turns on ANSI processing in Windows consoles, which styled output needs.
 [target.'cfg(windows)'.dependencies]
@@ -37,4 +37,6 @@ lto = "thin"
 
 [dev-dependencies]
 sha2 = "=0.11.3"
-jsonschema = { version = "=0.64.1", default-features = false, features = ["arbitrary-precision"] }
+# The newer affected releases use a test-only API removed in serde_json 1.0.155.
+# Renovate can upgrade past that range once the upstream fix is published.
+jsonschema = { version = "=0.48.2", default-features = false, features = ["arbitrary-precision"] }
