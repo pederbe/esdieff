@@ -48,6 +48,19 @@
       "groupName": "daily dependencies",
       "groupSlug": "daily-dependencies",
       "separateMajorMinor": false
+    },
+    {
+      "description": "Skip jsonschema releases that use the test-only number constructor removed in serde_json 1.0.155",
+      "matchManagers": [
+        "cargo"
+      ],
+      "matchFileNames": [
+        "Cargo.toml"
+      ],
+      "matchPackageNames": [
+        "jsonschema"
+      ],
+      "allowedVersions": "<0.48.5 || >0.64.1"
     }
   ],
   "postUpgradeTasks": {
