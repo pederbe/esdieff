@@ -143,7 +143,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           toolchain: stable
           components: rustfmt, clippy
@@ -157,7 +157,7 @@ jobs:
           shared-key: checks-${{ matrix.os }}
       - if: steps.rust.outputs.cache-hit != 'true'
         uses: ./.github/actions/cargo-download-cache
-      - uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2
+      - uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2
         if: runner.os == 'Linux'
         with:
           tool: git-cliff@2.14.2
@@ -188,7 +188,7 @@ jobs:
           tool: mdbook@0.5.4
           binary: mdbook
       - if: matrix.os != 'ubuntu-26.04'
-        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           toolchain: stable
           components: rustfmt, clippy
@@ -257,7 +257,7 @@ jobs:
         run: |
           npm run build:landing --prefix tools/site
           git diff --exit-code -- site/landing.css
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           toolchain: stable
       - name: Check documentation for release numbers

@@ -217,7 +217,7 @@ jobs:
         with:
           name: release-tool-${{ matrix.target }}
           path: target/release-tool
-      - uses: Homebrew/actions/setup-homebrew@b5774e604ae5b43db5b6eb59a831cb604f1ce660 # main
+      - uses: Homebrew/actions/setup-homebrew@8f7ee6bcc045d8ec1a9177445a0ace186f166508 # main
         with:
           stable: true
       - name: Check formula, installation, upgrade and removal from a temporary tap
