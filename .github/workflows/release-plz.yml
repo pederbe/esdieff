@@ -50,7 +50,7 @@ jobs:
       - run: rustup toolchain install
         if: steps.prepare.outputs.run == 'true'
       # CI runs only on pull requests opened with a personal token, not with the workflow token.
-      - uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2
+      - uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2
         if: steps.prepare.outputs.run == 'true'
         with:
           tool: git-cliff@2.14.2
