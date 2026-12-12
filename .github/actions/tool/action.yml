@@ -33,7 +33,7 @@ runs:
         mkdir -p "$TOOL_DIR"
         bash -euo pipefail -c "$SCRIPT"
     - if: steps.cache.outputs.cache-hit != 'true' && inputs.script == ''
-      uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
+      uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2.91.0
       with:
         tool: ${{ inputs.tool }}
     - name: Keep ${{ inputs.tool }} for the cache
