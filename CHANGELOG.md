@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-15
+
+### Dependencies
+
+- Update hotpath, taiki-e/install-action, wrangler ([#189](https://github.com/pederbe/esdieff/pull/189))
+- Update rust crate serde-saphyr to v3.1.0 ([#192](https://github.com/pederbe/esdieff/pull/192))
+
+
 ## [0.6.0] - 2026-12-07
 
 ### Added
