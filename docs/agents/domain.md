@@ -6,8 +6,9 @@ Use a single context for Esdieff: `GLOSSARY.md` at the repository root and archi
 
 Read `GLOSSARY.md` and the ADRs relevant to the area being explored.
 
-Add or update terms when a change needs new domain language. Record a design
-decision when its rationale and consequences will help future contributors.
+Update the glossary when a change introduces new domain language. Record an ADR
+only for a decision that is costly to reverse, surprising without context and
+involves a real tradeoff.
 
 ## Vocabulary
 
@@ -24,4 +25,5 @@ or released, and use the IANA registry to verify registration claims.
 
 ## ADR conflicts
 
-Surface any conflict with an existing ADR explicitly, naming the ADR and explaining why the decision may need to be revisited. Follow the maintainer's decision process before changing a settled design.
+Identify any conflicting ADR and explain the tradeoff. Preserve the rationale
+when superseding a released decision.
