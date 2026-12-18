@@ -48,46 +48,39 @@ fn website_selection_tracks_published_inputs_without_publishing_source_only_chan
         assert!(output.status.success(), "path selection failed for {path}");
         fs::read_to_string(&output_path).unwrap()
     };
-    for (path, rust, docs, styles, website) in [
-        ("site/index.html", false, true, true, true),
-        ("site/og.png", false, true, true, true),
-        ("tools/site/package-lock.json", false, true, true, true),
+    for (path, rust, docs, website) in [
+        ("site/index.html", false, true, true),
+        ("site/og.png", false, true, true),
+        ("tools/site/package-lock.json", false, true, true),
         (
             ".github/actions/site-dependencies/action.yml",
             false,
             true,
             true,
-            true,
         ),
-        ("docs/guides/testing-values.md", false, true, false, true),
-        ("book.toml", false, true, false, true),
-        ("CONTEXT.md", false, true, false, true),
-        ("GLOSSARY.md", false, true, false, true),
-        ("wrangler.jsonc", false, true, false, true),
-        ("scripts/build-site.sh", false, true, false, true),
-        (".github/workflows/website.yml", false, true, false, true),
-        ("README.md", false, true, false, false),
-        ("src/lib.rs", true, false, false, false),
-        (".github/FUNDING.yml", false, false, false, false),
-        (
-            ".github/workflows/release-plz.yml",
-            false,
-            false,
-            false,
-            false,
-        ),
+        ("docs/guides/testing-values.md", false, true, true),
+        ("book.toml", false, true, true),
+        ("CONTEXT.md", false, true, true),
+        ("GLOSSARY.md", false, true, true),
+        ("wrangler.jsonc", false, true, true),
+        ("scripts/build-site.sh", false, true, true),
+        (".github/workflows/website.yml", false, true, true),
+        ("README.md", false, true, false),
+        ("src/lib.rs", true, false, false),
+        (".github/FUNDING.yml", false, false, false),
+        (".github/workflows/release-plz.yml", false, false, false),
     ] {
         assert_eq!(
             selected("pull_request", "checked-base", path, ""),
             format!(
-                "rust={rust}\nrelease_tools=false\nartifacts=false\ndocs={docs}\nstyles={styles}\nwebsite={website}\n"
+                "rust={rust}\nrelease_tools=false\nartifacts=false\ndocs={docs}\nwebsite={website}\n"
             ),
             "incorrect check and deployment selection for {path}"
         );
         assert_eq!(
             selected("push", "checked-base", path, ""),
             format!(
-                "rust=false\nrelease_tools=false\nartifacts=false\ndocs=false\nstyles=false\nwebsite={website}\n"
+                "rust=false\nrelease_tools=false\nartifacts=false\ndocs=false\nwebsite={website}\n"
             ),
             "post-merge selection must only retain website delivery for {path}"
         );
@@ -95,7 +88,7 @@ fn website_selection_tracks_published_inputs_without_publishing_source_only_chan
     for base in ["checked-base", ""] {
         assert_eq!(
             selected("workflow_dispatch", base, "src/lib.rs", ""),
-            "rust=true\nrelease_tools=true\nartifacts=true\ndocs=true\nstyles=true\nwebsite=true\n",
+            "rust=true\nrelease_tools=true\nartifacts=true\ndocs=true\nwebsite=true\n",
             "manual CI and the manually dispatched release caller must retain full checks"
         );
     }
@@ -119,13 +112,13 @@ fn website_selection_tracks_published_inputs_without_publishing_source_only_chan
         assert_eq!(
             selected("pull_request", "checked-base", path, ""),
             format!(
-                "rust=false\nrelease_tools=true\nartifacts={artifacts}\ndocs=false\nstyles=false\nwebsite=false\n"
+                "rust=false\nrelease_tools=true\nartifacts={artifacts}\ndocs=false\nwebsite=false\n"
             ),
             "incorrect release-helper coverage for {path}"
         );
         assert_eq!(
             selected("push", "checked-base", path, ""),
-            "rust=false\nrelease_tools=false\nartifacts=false\ndocs=false\nstyles=false\nwebsite=false\n",
+            "rust=false\nrelease_tools=false\nartifacts=false\ndocs=false\nwebsite=false\n",
             "post-merge selection must not repeat release-helper checks: {path}"
         );
     }
@@ -140,7 +133,7 @@ fn website_selection_tracks_published_inputs_without_publishing_source_only_chan
             assert_eq!(
                 selected("pull_request", "checked-base", path, helper),
                 format!(
-                    "rust=true\nrelease_tools={}\nartifacts=false\ndocs=false\nstyles=false\nwebsite=false\n",
+                    "rust=true\nrelease_tools={}\nartifacts=false\ndocs=false\nwebsite=false\n",
                     !helper.is_empty()
                 ),
                 "application, shared or unknown inputs must retain full checks: {path}"
@@ -163,12 +156,12 @@ fn website_selection_tracks_published_inputs_without_publishing_source_only_chan
     ] {
         assert_eq!(
             selected("pull_request", "checked-base", path, ""),
-            "rust=true\nrelease_tools=false\nartifacts=true\ndocs=false\nstyles=false\nwebsite=false\n",
+            "rust=true\nrelease_tools=false\nartifacts=true\ndocs=false\nwebsite=false\n",
             "packaged inputs must retain release installation checks: {path}"
         );
         assert_eq!(
             selected("push", "checked-base", path, ""),
-            "rust=false\nrelease_tools=false\nartifacts=false\ndocs=false\nstyles=false\nwebsite=false\n",
+            "rust=false\nrelease_tools=false\nartifacts=false\ndocs=false\nwebsite=false\n",
             "post-merge selection must not repeat packaged-input checks: {path}"
         );
     }
@@ -179,12 +172,12 @@ fn website_selection_tracks_published_inputs_without_publishing_source_only_chan
             ".github/workflows/ci.yml",
             ""
         ),
-        "rust=true\nrelease_tools=false\nartifacts=true\ndocs=true\nstyles=true\nwebsite=false\n",
+        "rust=true\nrelease_tools=false\nartifacts=true\ndocs=true\nwebsite=false\n",
         "CI workflow edits must exercise the checks it defines"
     );
     assert_eq!(
         selected("push", "checked-base", ".github/workflows/ci.yml", ""),
-        "rust=false\nrelease_tools=false\nartifacts=false\ndocs=false\nstyles=false\nwebsite=false\n",
+        "rust=false\nrelease_tools=false\nartifacts=false\ndocs=false\nwebsite=false\n",
         "CI workflow edits must not repeat checks or deploy after merge"
     );
     // Shared actions install tools for the release, documentation and website jobs.
@@ -195,12 +188,12 @@ fn website_selection_tracks_published_inputs_without_publishing_source_only_chan
             ".github/actions/tool/action.yml",
             ""
         ),
-        "rust=false\nrelease_tools=false\nartifacts=true\ndocs=true\nstyles=false\nwebsite=true\n",
+        "rust=false\nrelease_tools=false\nartifacts=true\ndocs=true\nwebsite=true\n",
         "shared actions must retain the checks of every job that uses them"
     );
     assert_eq!(
         selected("workflow_call", "", "tools/release/tests/ci_gate.rs", ""),
-        "rust=true\nrelease_tools=true\nartifacts=true\ndocs=true\nstyles=true\nwebsite=true\n",
+        "rust=true\nrelease_tools=true\nartifacts=true\ndocs=true\nwebsite=true\n",
         "release validation without a comparison base must retain full checks"
     );
     fs::remove_dir_all(temporary).unwrap();

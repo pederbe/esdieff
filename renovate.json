@@ -1,5 +1,8 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "timezone": "Europe/Berlin",
+  "schedule": ["* * * * 2"],
+  "updateNotScheduled": true,
   "extends": [
     "config:recommended"
   ],
@@ -25,9 +28,6 @@
   "automergeType": "pr",
   "platformAutomerge": true,
   "ignoreTests": false,
-  "timezone": "Europe/Berlin",
-  "schedule": ["at any time"],
-  "updateNotScheduled": true,
   "customManagers": [
     {
       "customType": "regex",
@@ -45,8 +45,8 @@
       "matchPackageNames": [
         "*"
       ],
-      "groupName": "daily dependencies",
-      "groupSlug": "daily-dependencies",
+      "groupName": "dependency updates",
+      "groupSlug": "dependency-updates",
       "separateMajorMinor": false
     },
     {
@@ -63,15 +63,10 @@
       "allowedVersions": "<0.48.5 || >0.64.1"
     }
   ],
-  "postUpgradeTasks": {
-    "commands": ["bash .github/scripts/renovate-sync.sh"],
-    "fileFilters": ["site/landing.css"],
-    "executionMode": "branch"
-  },
   "lockFileMaintenance": {
     "enabled": true,
     "schedule": [
-      "at any time"
+      "* * * * 3"
     ]
   }
 }
