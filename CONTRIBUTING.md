@@ -1,8 +1,7 @@
 # Contributing
 
-Bug reports, examples and improvements are welcome. Open an issue to discuss a
-substantial change before implementing it. Report suspected vulnerabilities
-through the [security policy](SECURITY.md).
+Bug reports, examples and improvements are welcome. Report suspected
+vulnerabilities through the [security policy](SECURITY.md).
 
 ## Build and check
 
