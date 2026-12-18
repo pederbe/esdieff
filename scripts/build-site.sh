@@ -41,6 +41,8 @@ cp site/favicon.svg "$STAGE/docs/theme/favicon.svg"
 
 "$MDBOOK" build "$STAGE" --dest-dir "$PWD/$NEW/docs"
 cp -r site/. "$NEW/"
+tools/site/node_modules/.bin/tailwindcss -i tools/site/landing.css -o "$NEW/landing.css" --minify
+test -s "$NEW/landing.css"
 
 # Use the same clean URLs for chapter metadata and the sitemap as the host does.
 {

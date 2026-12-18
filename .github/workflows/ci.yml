@@ -34,7 +34,6 @@ jobs:
       release_tools: ${{ steps.paths.outputs.release_tools }}
       artifacts: ${{ steps.paths.outputs.artifacts }}
       docs: ${{ steps.paths.outputs.docs }}
-      styles: ${{ steps.paths.outputs.styles }}
       website: ${{ steps.paths.outputs.website }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -52,14 +51,12 @@ jobs:
           release_tools=false
           artifacts=false
           docs=false
-          styles=false
           website=false
           if [ "$EVENT" = workflow_dispatch ] || [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
             rust=true
             release_tools=true
             artifacts=true
             docs=true
-            styles=true
             website=true
           else
             # Inspect both paths when a rename crosses check scopes.
@@ -79,7 +76,6 @@ jobs:
                   ;;
                 .github/actions/site-dependencies/*|site/*|tools/site/*)
                   docs=true
-                  styles=true
                   website=true
                   ;;
                 .github/actions/*)
@@ -91,7 +87,6 @@ jobs:
                   rust=true
                   artifacts=true
                   docs=true
-                  styles=true
                   ;;
                 # The checks job builds and tests every application change on each
                 # platform. Release checks rebuild the archives only when what they
@@ -123,9 +118,8 @@ jobs:
             release_tools=false
             artifacts=false
             docs=false
-            styles=false
           fi
-          printf 'rust=%s\nrelease_tools=%s\nartifacts=%s\ndocs=%s\nstyles=%s\nwebsite=%s\n' "$rust" "$release_tools" "$artifacts" "$docs" "$styles" "$website" >> "$GITHUB_OUTPUT"
+          printf 'rust=%s\nrelease_tools=%s\nartifacts=%s\ndocs=%s\nwebsite=%s\n' "$rust" "$release_tools" "$artifacts" "$docs" "$website" >> "$GITHUB_OUTPUT"
 
   checks:
     name: Checks (${{ matrix.os }})
@@ -250,13 +244,7 @@ jobs:
         with:
           tool: mdbook@0.5.4
           binary: mdbook
-      - if: needs.changes.outputs.styles == 'true'
-        uses: ./.github/actions/site-dependencies
-      - name: Check generated landing styles
-        if: needs.changes.outputs.styles == 'true'
-        run: |
-          npm run build:landing --prefix tools/site
-          git diff --exit-code -- site/landing.css
+      - uses: ./.github/actions/site-dependencies
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           toolchain: stable

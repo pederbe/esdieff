@@ -6,17 +6,15 @@ mdBook documentation in `docs/`, combined by `scripts/build-site.sh` into
 
 ## Landing page styles
 
-The landing page uses Tailwind CSS 4 and daisyUI 5. The CSS is compiled at
-edit time and committed, so site builds need neither Node.js nor a browser-side
-compiler. After changing landing markup, utilities or the themes in
-`tools/site/landing.css`, run:
+The build compiles `tools/site/landing.css` with Tailwind CSS and daisyUI into
+`target/site/landing.css`. Install the locked build tools before building the site.
 
 ```sh
 npm ci --ignore-scripts --no-audit --no-fund --prefix tools/site
-npm run build:landing --prefix tools/site
+bash scripts/build-site.sh
 ```
 
-Commit the generated `site/landing.css` with its inputs. `landing.css` defines one dark theme from the Fiery Ocean palette. Each swatch
+`landing.css` defines one dark theme from the Fiery Ocean palette. Each swatch
 colour keeps one role: primary (brick red) for actions and the glowing second
 heading line, secondary (steel blue) for eyebrows, links and code keys, accent
 (molten lava) for tints, neutral (deep space blue) for code and terminal panels,
