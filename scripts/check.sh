@@ -5,10 +5,17 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 # --warm compiles what the checks compile without running them, to refill CI caches.
 run=true
 case "$*" in
+    --plan)
+        RUNNER_TEMP=$(mktemp -d)
+        trap 'rm -rf "$RUNNER_TEMP"' EXIT
+        BASE=$(git merge-base HEAD "${CHECK_BASE:-origin/main}" || true)
+        EVENT=local GITHUB_OUTPUT=/dev/stdout source scripts/check-plan.sh
+        exit 0 ;;
+    --doctests) cargo test --locked --doc; exit 0 ;;
     ''|--all) application=true ;;
     --release-tools-only) application=false ;;
     --warm) application=true; run=false ;;
-    *) echo 'Usage: bash scripts/check.sh [--all|--release-tools-only|--warm]' >&2; exit 2 ;;
+    *) echo 'Usage: bash scripts/check.sh [--plan|--all|--release-tools-only|--warm|--doctests]' >&2; exit 2 ;;
 esac
 
 check() {
