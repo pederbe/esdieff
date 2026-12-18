@@ -20,5 +20,4 @@ When `cargo test` runs as root, the two permission tests in `directory_discovery
 ## Project guides
 
 - Track issues, specs and tickets in [GitHub Issues](docs/agents/issue-tracker.md).
-- Use the five default [triage labels](docs/agents/triage-labels.md).
 - Keep [domain terms and decisions](docs/agents/domain.md) in the root `GLOSSARY.md` and `docs/adr/`.
