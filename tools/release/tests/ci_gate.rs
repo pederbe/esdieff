@@ -37,6 +37,7 @@ fn website_selection_tracks_published_inputs_without_publishing_source_only_chan
         fs::write(&output_path, "").unwrap();
         let output = Command::new("bash")
             .args(["-c", &script])
+            .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
             .env("EVENT", event)
             .env("BASE", base)
             .env("CHANGED_PATH", path)
@@ -58,6 +59,7 @@ fn website_selection_tracks_published_inputs_without_publishing_source_only_chan
             true,
             true,
         ),
+        ("docs/source-workflow.md", false, true, true),
         ("docs/guides/testing-values.md", false, true, true),
         ("book.toml", false, true, true),
         ("CONTEXT.md", false, true, true),
@@ -215,6 +217,12 @@ fn aggregate_requires_selected_checks_and_accepts_only_intentional_skips() {
         .join("\n");
     for (changes, checks, docs, artifacts, rust_selected, docs_selected, expected) in [
         (
+            "success", "skipped", "skipped", "skipped", "", "false", false,
+        ),
+        (
+            "success", "skipped", "skipped", "skipped", "false", "invalid", false,
+        ),
+        (
             "success", "success", "success", "skipped", "true", "true", true,
         ),
         (
@@ -261,6 +269,7 @@ fn aggregate_requires_selected_checks_and_accepts_only_intentional_skips() {
         let output = Command::new("bash")
             .args(["-c", &gate])
             .env("CHANGES_RESULT", changes)
+            .env("WEBSITE_SELECTED", "false")
             .env("CHECKS_RESULT", checks)
             .env("DOCS_RESULT", docs)
             .env("ARTIFACTS_RESULT", artifacts)
@@ -282,6 +291,7 @@ fn aggregate_requires_selected_checks_and_accepts_only_intentional_skips() {
                 let output = Command::new("bash")
                     .args(["-c", &gate])
                     .env("CHANGES_RESULT", "success")
+                    .env("WEBSITE_SELECTED", "false")
                     .env("CHECKS_RESULT", checks_result)
                     .env("DOCS_RESULT", "skipped")
                     .env("ARTIFACTS_RESULT", actual_artifacts)
@@ -309,6 +319,7 @@ fn maintained_check_command_limits_only_the_requested_scope() {
         ("--all", 9),
         ("--release-tools-only", 3),
         ("--warm", 6),
+        ("--doctests", 1),
     ] {
         let output = Command::new("bash")
             .args([
@@ -323,6 +334,18 @@ fn maintained_check_command_limits_only_the_requested_scope() {
         assert!(output.status.success(), "{output:?}");
         let commands = String::from_utf8(output.stdout).unwrap();
         assert_eq!(commands.lines().count(), count);
+        if argument == "--doctests" {
+            assert_eq!(commands.trim(), "test --locked --doc");
+            let workflow = include_str!("../../../.github/workflows/ci.yml");
+            let docs = workflow
+                .split_once("\n  docs:\n")
+                .unwrap()
+                .1
+                .split_once("\n  artifacts:\n")
+                .unwrap()
+                .0;
+            assert!(docs.contains("if: needs.changes.outputs.rust == 'false'\n        run: bash scripts/check.sh --doctests"));
+        }
         if argument == "--release-tools-only" {
             assert!(
                 commands

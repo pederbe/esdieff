@@ -40,86 +40,17 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Test selection and gate before filtering
+        run: |
+          CARGO_MANIFEST_DIR="$PWD/tools/release" rustc --edition 2024 --test tools/release/tests/ci_gate.rs -o "$RUNNER_TEMP/selector"
+          "$RUNNER_TEMP/selector"
       - name: Select applicable checks
         id: paths
         env:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          set -euo pipefail
-          rust=false
-          release_tools=false
-          artifacts=false
-          docs=false
-          website=false
-          if [ "$EVENT" = workflow_dispatch ] || [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
-            rust=true
-            release_tools=true
-            artifacts=true
-            docs=true
-            website=true
-          else
-            # Inspect both paths when a rename crosses check scopes.
-            git diff --no-renames --name-only -z "$BASE" HEAD > "$RUNNER_TEMP/changed-paths"
-            while IFS= read -r -d '' path; do
-              case "$path" in
-                tools/release/tests/*|tools/release/src/distribution_checks.rs|tools/release/src/metadata.rs|tools/release/changelog.sh|release-plz.toml)
-                  release_tools=true
-                  ;;
-                tools/release/*|.github/workflows/artifacts.yml|.github/workflows/release.yml|.github/workflows/distribution.yml|.github/workflows/package-repository.yml)
-                  release_tools=true
-                  artifacts=true
-                  ;;
-                .github/actions/cargo-download-cache/*)
-                  rust=true
-                  artifacts=true
-                  ;;
-                .github/actions/site-dependencies/*|site/*|tools/site/*)
-                  docs=true
-                  website=true
-                  ;;
-                .github/actions/*)
-                  artifacts=true
-                  docs=true
-                  website=true
-                  ;;
-                .github/workflows/ci.yml)
-                  rust=true
-                  artifacts=true
-                  docs=true
-                  ;;
-                # The checks job builds and tests every application change on each
-                # platform. Release checks rebuild the archives only when what they
-                # package or how they package it changes.
-                Cargo.toml|Cargo.lock|rust-toolchain.toml|dist-workspace.toml|about.toml|about.hbs|packaging/*|scripts/check-packages.sh|scripts/install-dist.sh)
-                  rust=true
-                  artifacts=true
-                  ;;
-                docs/*|book.toml|CONTEXT.md|GLOSSARY.md|wrangler.jsonc|scripts/build-site.sh|.github/workflows/website.yml)
-                  docs=true
-                  website=true
-                  ;;
-                *.md)
-                  docs=true
-                  ;;
-                .github/ISSUE_TEMPLATE/*|.github/FUNDING.yml|.github/workflows/release-plz.yml)
-                  ;;
-                *)
-                  rust=true
-                  ;;
-              esac
-            done < "$RUNNER_TEMP/changed-paths"
-          fi
-          # Pull requests already passed validation against an up-to-date main.
-          # After merging, select only website delivery. Manual and release
-          # validation keep their full coverage.
-          if [ "$EVENT" = push ]; then
-            rust=false
-            release_tools=false
-            artifacts=false
-            docs=false
-          fi
-          printf 'rust=%s\nrelease_tools=%s\nartifacts=%s\ndocs=%s\nwebsite=%s\n' "$rust" "$release_tools" "$artifacts" "$docs" "$website" >> "$GITHUB_OUTPUT"
+          source scripts/check-plan.sh
 
   checks:
     name: Checks (${{ matrix.os }})
@@ -248,6 +179,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           toolchain: stable
+      - name: Test examples embedded in the library
+        if: needs.changes.outputs.rust == 'false'
+        run: bash scripts/check.sh --doctests
       - name: Check documentation for release numbers
         run: cargo test --manifest-path tools/terminal-html/Cargo.toml --locked --test user_docs
       - name: Build documentation and check links
@@ -291,9 +225,13 @@ jobs:
           RELEASE_TOOLS_SELECTED: ${{ needs.changes.outputs.release_tools }}
           ARTIFACTS_SELECTED: ${{ needs.changes.outputs.artifacts }}
           DOCS_SELECTED: ${{ needs.changes.outputs.docs }}
+          WEBSITE_SELECTED: ${{ needs.changes.outputs.website }}
         run: |
           set -euo pipefail
           test "$CHANGES_RESULT" = success
+          for flag in "$RUST_SELECTED" "$RELEASE_TOOLS_SELECTED" "$ARTIFACTS_SELECTED" "$DOCS_SELECTED" "$WEBSITE_SELECTED"; do
+            [[ $flag == true || $flag == false ]] || exit 1
+          done
           if [ "$RUST_SELECTED" = true ] || [ "$RELEASE_TOOLS_SELECTED" = true ]; then
             test "$CHECKS_RESULT" = success
           else
