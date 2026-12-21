@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-21
+
+### Documentation
+
+- Remove the issue prerequisite for substantial changes ([#202](https://github.com/pederbe/esdieff/pull/202))
+- Simplify local check and tracker guidance ([#203](https://github.com/pederbe/esdieff/pull/203))
+- Remove the blanket two-part code review requirement ([#204](https://github.com/pederbe/esdieff/pull/204))
+- Clarify when to record architecture decisions ([#205](https://github.com/pederbe/esdieff/pull/205))
+- Use GitHub labels for issue state definitions ([#206](https://github.com/pederbe/esdieff/pull/206))
+
+
 ## [0.6.1] - 2026-12-15
 
 ### Dependencies
