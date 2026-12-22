@@ -312,10 +312,68 @@ fn aggregate_requires_selected_checks_and_accepts_only_intentional_skips() {
 }
 
 #[test]
+fn local_checks_follow_the_plan() {
+    let run = |tracked: &str, untracked: &str, args: &[&str]| {
+        let output = Command::new("bash")
+            .args([
+                "-c",
+                r#"
+                git() {
+                    case $1 in
+                        merge-base) if [[ $TRACKED == missing ]]; then return 1; fi; echo base ;;
+                        cat-file) return 0 ;;
+                        diff) if [[ -n $TRACKED ]]; then printf '%s\0' "$TRACKED"; fi ;;
+                        ls-files) if [[ -n $NEW ]]; then printf '%s\0' "$NEW"; fi ;;
+                        *) exit 98 ;;
+                    esac
+                }
+                cargo() { echo "cargo $*"; }
+                rustc() { echo "rustc $*"; }
+                bash() { echo "bash $*"; }
+                source scripts/check.sh
+            "#,
+                "scripts/check.sh",
+            ])
+            .args(args)
+            .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
+            .env("TRACKED", tracked)
+            .env("NEW", untracked)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        String::from_utf8(output.stdout).unwrap()
+    };
+    for (tracked, new, cargo, site) in [
+        ("", "", 0, false),
+        ("src/lib.rs", "", 9, false),
+        ("tools/release/tests/ci_gate.rs", "", 3, false),
+        ("README.md", "", 2, true),
+        ("", "site/index.html", 2, true),
+        ("tools/release/tests/ci_gate.rs", "docs/new.md", 5, true),
+        ("src/lib.rs", "docs/new.md", 9, true),
+        ("missing", "", 9, true),
+    ] {
+        let calls = run(tracked, new, &[]);
+        assert_eq!(calls.matches("cargo ").count(), cargo, "{calls}");
+        assert_eq!(
+            calls.matches("bash scripts/build-site.sh").count(),
+            usize::from(site),
+            "{calls}"
+        );
+        if site && cargo < 9 {
+            assert!(calls.contains("cargo test --locked --doc"));
+            assert!(calls.contains("tools/terminal-html/Cargo.toml --locked --test user_docs"));
+        }
+    }
+    let preview = run("src/lib.rs", "docs/new.md", &["--plan"]);
+    assert!(preview.contains("rust=true") && preview.contains("docs=true"));
+    assert!(!preview.contains("cargo ") && !preview.contains("bash "));
+}
+
+#[test]
 fn maintained_check_command_limits_only_the_requested_scope() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     for (argument, count) in [
-        ("", 9),
         ("--all", 9),
         ("--release-tools-only", 3),
         ("--warm", 6),

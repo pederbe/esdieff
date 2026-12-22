@@ -14,14 +14,18 @@ tests use local Git fixtures without contacting GitHub. Run the maintained check
 bash scripts/check.sh
 ```
 
-For release-helper-only changes, you can use
-`bash scripts/check.sh --release-tools-only`. Website changes also need
-`bash scripts/build-site.sh`. The [website guide](tools/site/README.md) lists its
-prerequisites and authoring tools. CI selects the checks relevant to each PR.
-Preview the pull request checks for the working tree with `bash scripts/check.sh --plan`.
-The comparison uses the merge base with `origin/main` or `CHECK_BASE`. The artifacts
-flag selects hosted release checks and website marks inputs for post-merge delivery.
-Use `bash scripts/check.sh --doctests` for library examples in documentation.
+Add `--plan` to preview the checks selected for the working tree, including
+untracked files. The comparison uses the merge base with `origin/main` or
+`CHECK_BASE`. Without a base all local checks run. With no changes none run.
+
+Application checks include the release tools. The `docs` flag selects the site
+build, library examples and documentation tests. Install the
+[site prerequisites](tools/site/README.md#landing-page-styles) before running
+those checks. The `artifacts` flag selects hosted release checks and `website`
+marks inputs for post-merge delivery.
+
+To ignore the diff, use `--all` for the full Rust suite,
+`--release-tools-only` for release tooling or `--doctests` for library examples.
 
 [ARCHITECTURE.md](ARCHITECTURE.md) maps the code. Use the terms in
 [GLOSSARY.md](GLOSSARY.md) and read the [design decisions](docs/adr/README.md)
