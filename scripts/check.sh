@@ -4,15 +4,22 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 
 # --warm compiles what the checks compile without running them, to refill CI caches.
 run=true
+docs=false
+release_tools=true
 case "$*" in
-    --plan)
+    ''|--plan)
         RUNNER_TEMP=$(mktemp -d)
         trap 'rm -rf "$RUNNER_TEMP"' EXIT
         BASE=$(git merge-base HEAD "${CHECK_BASE:-origin/main}" || true)
+        unset rust release_tools docs artifacts website
         EVENT=local GITHUB_OUTPUT=/dev/stdout source scripts/check-plan.sh
-        exit 0 ;;
+        for selected in "$rust" "$release_tools" "$docs" "$artifacts" "$website"; do
+            case "$selected" in true|false) ;; *) echo 'Invalid check plan' >&2; exit 1 ;; esac
+        done
+        if [[ $* == --plan ]]; then exit 0; fi
+        application=$rust ;;
     --doctests) cargo test --locked --doc; exit 0 ;;
-    ''|--all) application=true ;;
+    --all) application=true ;;
     --release-tools-only) application=false ;;
     --warm) application=true; run=false ;;
     *) echo 'Usage: bash scripts/check.sh [--plan|--all|--release-tools-only|--warm|--doctests]' >&2; exit 2 ;;
@@ -34,7 +41,17 @@ check() {
 if [ "$application" = true ]; then
     check Cargo.toml
 fi
-check tools/release/Cargo.toml
+if [[ $application == true || $release_tools == true ]]; then
+    check tools/release/Cargo.toml
+fi
 if [ "$application" = true ]; then
     check tools/terminal-html/Cargo.toml
+fi
+if [[ $docs == true ]]; then
+    # The full application suite already runs both of these tests.
+    if [[ $application == false ]]; then
+        cargo test --locked --doc
+        cargo test --manifest-path tools/terminal-html/Cargo.toml --locked --test user_docs
+    fi
+    bash scripts/build-site.sh
 fi

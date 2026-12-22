@@ -12,8 +12,9 @@ release branch when it refreshes the release pull request.
 
 ## Checks
 
-Run `bash scripts/check.sh` before committing. It includes release tooling
-checks. For website changes also run `bash scripts/build-site.sh`.
+Run `bash scripts/check.sh` before committing. It selects application,
+release tooling and documentation checks. See [Contributing](CONTRIBUTING.md)
+for prerequisites and explicit check modes.
 
 When `cargo test` runs as root, the two permission tests in `directory_discovery_cli` fail by design because root bypasses file permissions. Every other test must still pass. Report the gap, and run those two tests on a non-root host before relying on that coverage.
 
