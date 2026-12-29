@@ -27,6 +27,13 @@ marks inputs for post-merge delivery.
 To ignore the diff, use `--all` for the full Rust suite,
 `--release-tools-only` for release tooling or `--doctests` for library examples.
 
+To reproduce a [Stable Rust Clippy](.github/workflows/stable-clippy.yml)
+failure, run `bash scripts/check.sh --clippy` with the Rust version shown in the
+job. It checks all targets in the application and both tools, treating warnings
+as errors. The workflow checks the stable version daily and runs Clippy on
+`main` once per version, even if it finds a problem. Submit fixes through the
+usual pull request checks.
+
 [ARCHITECTURE.md](ARCHITECTURE.md) maps the code. Use the terms in
 [GLOSSARY.md](GLOSSARY.md) and read the [design decisions](docs/adr/README.md)
 relevant to your change. The [profiling guide](docs/profiling.md) describes the

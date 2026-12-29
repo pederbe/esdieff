@@ -3,7 +3,7 @@ set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 
 # --warm compiles what the checks compile without running them, to refill CI caches.
-run=true
+mode=check
 docs=false
 release_tools=true
 case "$*" in
@@ -21,19 +21,19 @@ case "$*" in
     --doctests) cargo test --locked --doc; exit 0 ;;
     --all) application=true ;;
     --release-tools-only) application=false ;;
-    --warm) application=true; run=false ;;
-    *) echo 'Usage: bash scripts/check.sh [--plan|--all|--release-tools-only|--warm|--doctests]' >&2; exit 2 ;;
+    --warm|--clippy) application=true; mode=${1#--} ;;
+    *) echo 'Usage: bash scripts/check.sh [--plan|--all|--release-tools-only|--warm|--doctests|--clippy]' >&2; exit 2 ;;
 esac
 
 check() {
     local manifest=$1
-    if [ "$run" = true ]; then
+    if [[ $mode == check ]]; then
         cargo fmt --manifest-path "$manifest" --all --check
     fi
     cargo clippy --manifest-path "$manifest" --locked --all-targets -- -D warnings
-    if [ "$run" = true ]; then
+    if [[ $mode == check ]]; then
         cargo test --manifest-path "$manifest" --locked --no-fail-fast
-    else
+    elif [[ $mode == warm ]]; then
         cargo test --manifest-path "$manifest" --locked --no-run
     fi
 }
