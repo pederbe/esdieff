@@ -129,6 +129,7 @@ fn website_selection_tracks_published_inputs_without_publishing_source_only_chan
         "examples/thermostat-check/rich.sdf.json",
         "tests/fixtures/model.json",
         "scripts/check.sh",
+        ".github/workflows/stable-clippy.yml",
         "unknown-input",
     ] {
         for helper in ["", "tools/release/tests/ci_gate.rs"] {
@@ -377,6 +378,7 @@ fn maintained_check_command_limits_only_the_requested_scope() {
         ("--all", 9),
         ("--release-tools-only", 3),
         ("--warm", 6),
+        ("--clippy", 3),
         ("--doctests", 1),
     ] {
         let output = Command::new("bash")
@@ -392,6 +394,18 @@ fn maintained_check_command_limits_only_the_requested_scope() {
         assert!(output.status.success(), "{output:?}");
         let commands = String::from_utf8(output.stdout).unwrap();
         assert_eq!(commands.lines().count(), count);
+        if argument == "--clippy" {
+            for manifest in [
+                "Cargo.toml",
+                "tools/release/Cargo.toml",
+                "tools/terminal-html/Cargo.toml",
+            ] {
+                assert!(commands.lines().any(|line| line
+                    == format!(
+                        "clippy --manifest-path {manifest} --locked --all-targets -- -D warnings"
+                    )));
+            }
+        }
         if argument == "--doctests" {
             assert_eq!(commands.trim(), "test --locked --doc");
             let workflow = include_str!("../../../.github/workflows/ci.yml");
@@ -418,4 +432,71 @@ fn maintained_check_command_limits_only_the_requested_scope() {
         .output()
         .unwrap();
     assert_eq!(output.status.code(), Some(2));
+}
+
+#[test]
+fn scheduled_clippy_only_runs_when_stable_changes() {
+    let workflow = include_str!("../../../.github/workflows/stable-clippy.yml");
+    let (probe, clippy) = workflow.split_once("\n  clippy:\n").unwrap();
+    assert!(probe.contains("schedule:"));
+    assert!(probe.contains("Observed Rust ${{ steps.detect.outputs.version }}"));
+    assert!(clippy.contains("if: needs.stable.outputs.changed == 'true'"));
+    assert!(clippy.contains("RUSTUP_TOOLCHAIN: ${{ needs.stable.outputs.version }}"));
+    assert!(clippy.contains("run: bash scripts/check.sh --clippy"));
+    let matrix = "os: [ubuntu-22.04, ubuntu-22.04-arm, macos-15, windows-2022]";
+    assert!(clippy.contains(matrix));
+    assert!(include_str!("../../../.github/workflows/ci.yml").contains(matrix));
+
+    // Stub the release feed and the filtered GitHub API responses. The latest
+    // run had no observation, so look back to the preceding successful probe.
+    let detect = probe
+        .split_once("        run: |\n")
+        .unwrap()
+        .1
+        .split_once("\n      - name:")
+        .unwrap()
+        .0;
+    let script = format!(
+        r#"
+        curl() {{ printf '[pkg.rust]\nversion = "9.9.9 (ignored)"\n[pkg.rustc]\nversion = "%s (hash date)"\n' "$CURRENT"; }}
+        gh() {{
+            case "$2" in
+                */workflows/stable-clippy.yml/runs\?branch=main\&status=completed*)
+                    if [[ $PREVIOUS != none ]]; then printf '3\n2\n1\n'; fi ;;
+                */runs/3/jobs) ;;
+                */runs/2/jobs) if [[ $PREVIOUS == unavailable ]]; then return 1; fi; echo "$PREVIOUS" ;;
+                *) exit 98 ;;
+            esac
+        }}
+        {detect}
+        "#
+    );
+    for (previous, current, expected) in [
+        ("none", "1.101.0", Some(false)),
+        ("none", "1.101.1", Some(true)),
+        ("1.101.0", "1.101.1", Some(true)),
+        ("1.101.1", "1.101.1", Some(false)),
+        ("1.101.1", "1.102.0", Some(true)),
+        ("1.101.1", "nightly", None),
+        ("invalid", "1.101.1", None),
+        ("unavailable", "1.101.1", None),
+    ] {
+        let output = Command::new("bash")
+            .args(["-c", &script])
+            .env("CURRENT", current)
+            .env("PREVIOUS", previous)
+            .env("GITHUB_REPOSITORY", "pederbe/esdieff")
+            .env("GITHUB_OUTPUT", "/dev/stdout")
+            .output()
+            .unwrap();
+        assert_eq!(output.status.success(), expected.is_some(), "{output:?}");
+        let stdout = String::from_utf8(output.stdout).unwrap();
+        match expected {
+            Some(changed) => assert!(
+                stdout.ends_with(&format!("version={current}\nchanged={changed}\n")),
+                "{stdout}"
+            ),
+            None => assert!(!stdout.contains("changed=")),
+        }
+    }
 }

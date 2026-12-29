@@ -1,0 +1,90 @@
+name: Stable Rust Clippy
+
+on:
+  schedule:
+    - cron: '37 18 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stable-clippy
+  cancel-in-progress: false
+
+jobs:
+  stable:
+    if: github.repository == 'pederbe/esdieff' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      version: ${{ steps.detect.outputs.version }}
+      changed: ${{ steps.detect.outputs.changed }}
+    steps:
+      - name: Compare the stable channel with the previous observation
+        id: detect
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(curl -fsSL --retry 3 https://static.rust-lang.org/dist/channel-rust-stable.toml |
+            sed -n '/^\[pkg\.rustc\]$/ { n; s/^version = "\([0-9.]*\) .*/\1/p; }')
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo 'Invalid stable Rust version' >&2; exit 1; }
+
+          # Read the last successful observation, even if Clippy then failed.
+          # Each probe carries it forward independently of cache eviction or main changes.
+          api="repos/$GITHUB_REPOSITORY/actions"
+          runs=$(gh api "$api/workflows/stable-clippy.yml/runs?branch=main&status=completed&per_page=100" \
+            --jq '.workflow_runs[] | select(.event == "schedule" or .event == "workflow_dispatch") | .id')
+          previous=
+          for run in $runs; do
+            previous=$(gh api "$api/runs/$run/jobs" --jq '
+              .jobs[] | select(.name == "stable" and .conclusion == "success") |
+              [.steps[] | select(.conclusion == "success" and (.name | startswith("Observed Rust "))) |
+                .name | ltrimstr("Observed Rust ")][0] // "invalid"')
+            if [[ -n $previous ]]; then break; fi
+          done
+          # The initial version already passed the full PR checks.
+          previous=${previous:-1.101.0}
+          [[ $previous =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo 'Invalid prior observation' >&2; exit 1; }
+          changed=false
+          if [[ $version != "$previous" ]]; then changed=true; fi
+          echo "Previous Rust $previous, current Rust $version, changed=$changed"
+          printf 'version=%s\nchanged=%s\n' "$version" "$changed" >> "$GITHUB_OUTPUT"
+      - name: Observed Rust ${{ steps.detect.outputs.version }}
+        env:
+          VERSION: ${{ steps.detect.outputs.version }}
+          CHANGED: ${{ steps.detect.outputs.changed }}
+        run: |
+          if [[ $CHANGED == true ]]; then
+            echo "Rust $VERSION is new. See the Clippy jobs below." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Rust $VERSION is unchanged. Skipped Clippy." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  clippy:
+    needs: stable
+    if: needs.stable.outputs.changed == 'true'
+    name: Clippy on Rust ${{ needs.stable.outputs.version }} (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-22.04-arm, macos-15, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      MACOSX_DEPLOYMENT_TARGET: '15.0'
+      RUSTUP_TOOLCHAIN: ${{ needs.stable.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: ${{ needs.stable.outputs.version }}
+          components: clippy
+      - shell: bash
+        run: bash scripts/check.sh --clippy
