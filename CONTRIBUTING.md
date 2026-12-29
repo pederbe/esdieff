@@ -31,8 +31,9 @@ To reproduce a [Stable Rust Clippy](.github/workflows/stable-clippy.yml)
 failure, run `bash scripts/check.sh --clippy` with the Rust version shown in the
 job. It checks all targets in the application and both tools, treating warnings
 as errors. The workflow checks the stable version daily and runs Clippy on
-`main` once per version, even if it finds a problem. Submit fixes through the
-usual pull request checks.
+`main` once per version. If a scheduled check fails, the workflow opens one
+issue for that Rust version with links to the failed jobs. Retries reuse the
+issue even after it closes. Submit fixes through the usual pull request checks.
 
 [ARCHITECTURE.md](ARCHITECTURE.md) maps the code. Use the terms in
 [GLOSSARY.md](GLOSSARY.md) and read the [design decisions](docs/adr/README.md)

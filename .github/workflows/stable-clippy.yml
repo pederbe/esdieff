@@ -88,3 +88,67 @@ jobs:
           components: clippy
       - shell: bash
         run: bash scripts/check.sh --clippy
+
+  report:
+    needs: [stable, clippy]
+    if: >-
+      !cancelled() && github.event_name == 'schedule' &&
+      github.repository == 'pederbe/esdieff' && github.ref == 'refs/heads/main' &&
+      needs.clippy.result == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      issues: write
+    steps:
+      - name: Track the failed platforms in one issue per Rust version
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.stable.outputs.version }}
+        run: |
+          set -euo pipefail
+          [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          api="repos/$GITHUB_REPOSITORY"
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          marker="<!-- esdieff-stable-clippy:$VERSION -->"
+          fields='[.number, .state, any(.assignees[]; .login == "pederbe")] | @tsv'
+
+          # Workflow concurrency serializes this lookup and creation across retries.
+          # Include closed issues and keep matching if the title changes.
+          issue=$(gh api "$api/issues?state=all&creator=github-actions%5Bbot%5D&per_page=100" --paginate \
+            --jq ".[] | select(.pull_request == null and ((.body // \"\") | contains(\"$marker\"))) | $fields")
+          if [[ -z $issue ]]; then
+            jobs=$(gh api "$api/actions/runs/$GITHUB_RUN_ID/jobs" --jq '
+              .jobs[] | select(.conclusion == "failure" and (.name | startswith("Clippy on Rust "))) |
+              "- [\(.name)](\(.html_url))"')
+            body=$(cat <<EOF
+          ## Problem
+
+          The scheduled Clippy check failed on \`main\` with Rust $VERSION. Pull requests running the same checks may be blocked.
+
+          ## Desired outcome
+
+          Run \`RUSTUP_TOOLCHAIN=$VERSION bash scripts/check.sh --clippy\` successfully on all supported platforms.
+
+          ## Evidence
+
+          [Workflow run]($url/actions/runs/$GITHUB_RUN_ID) for [commit ${GITHUB_SHA:0:7}]($url/commit/$GITHUB_SHA)
+
+          $jobs
+
+          $marker
+          EOF
+          )
+            issue=$(gh api "$api/issues" -f "title=Resolve Clippy failures on Rust $VERSION" \
+              -f "body=$body" -f 'assignees[]=pederbe' --jq "$fields")
+          fi
+
+          read -r number state assigned <<< "$issue"
+          [[ $number =~ ^[0-9]+$ ]]
+          if [[ $state == open && $assigned != true ]]; then
+            assigned=$(gh api "$api/issues/$number/assignees" -f 'assignees[]=pederbe' \
+              --jq 'any(.assignees[]; .login == "pederbe")')
+            [[ $assigned == true ]] || { echo "Could not assign issue #$number" >&2; exit 1; }
+          fi
+          echo "[Rust $VERSION Clippy issue #$number]($url/issues/$number)" >> "$GITHUB_STEP_SUMMARY"

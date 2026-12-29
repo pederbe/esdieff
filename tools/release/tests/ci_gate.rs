@@ -500,3 +500,93 @@ fn scheduled_clippy_only_runs_when_stable_changes() {
         }
     }
 }
+
+#[test]
+fn scheduled_clippy_reports_once_per_version() {
+    let workflow = include_str!("../../../.github/workflows/stable-clippy.yml");
+    let (checks, report) = workflow.split_once("\n  report:\n").unwrap();
+    assert!(checks.contains("group: stable-clippy"));
+    assert!(!checks.contains("issues: write"));
+    assert!(report.contains("needs: [stable, clippy]"));
+    assert!(report.contains("!cancelled() && github.event_name == 'schedule'"));
+    assert!(report.contains("needs.clippy.result == 'failure'"));
+    assert!(report.contains("issues: write"));
+    assert!(!report.contains("actions/checkout"));
+
+    let script = report
+        .split_once("        run: |\n")
+        .unwrap()
+        .1
+        .lines()
+        .map(|line| line.strip_prefix("          ").unwrap_or(line))
+        .collect::<Vec<_>>()
+        .join("\n");
+    // Intercept the API calls and return the filtered responses from gh.
+    let stub = r#"
+        gh() {
+            case "$2" in
+                */issues\?state=all\&creator=github-actions%5Bbot%5D\&per_page=100)
+                    [[ $3 == --paginate && $5 == *'<!-- esdieff-stable-clippy:1.101.1 -->'* ]] || return 90
+                    case $CASE in
+                        lookup-error) return 1 ;;
+                        open|closed) printf '42\t%s\ttrue\n' "$CASE" ;;
+                        unassigned) printf '42\topen\tfalse\n' ;;
+                    esac ;;
+                */actions/runs/99/jobs)
+                    echo '- [Linux](link-a)'
+                    echo '- [Windows](link-b)' ;;
+                */issues)
+                    printf 'CREATE %s\n' "$*" >&2
+                    printf '42\topen\ttrue\n' ;;
+                */issues/42/assignees)
+                    printf 'ASSIGN %s\n' "$*" >&2
+                    echo true ;;
+                *) return 91 ;;
+            esac
+        }
+    "#;
+    for case in ["new", "open", "closed", "unassigned", "lookup-error"] {
+        let output = Command::new("bash")
+            .args(["-c", &format!("{stub}\n{script}")])
+            .env("CASE", case)
+            .env("VERSION", "1.101.1")
+            .env("GITHUB_REPOSITORY", "example/project")
+            .env("GITHUB_SERVER_URL", "https://github.com")
+            .env("GITHUB_RUN_ID", "99")
+            .env("GITHUB_SHA", "1234567890")
+            .env("GITHUB_STEP_SUMMARY", "/dev/stdout")
+            .output()
+            .unwrap();
+        assert_eq!(
+            output.status.success(),
+            case != "lookup-error",
+            "{case}: {output:?}"
+        );
+        let writes = String::from_utf8(output.stderr).unwrap();
+        assert_eq!(
+            writes.matches("CREATE ").count(),
+            usize::from(case == "new")
+        );
+        assert_eq!(
+            writes.matches("ASSIGN ").count(),
+            usize::from(case == "unassigned")
+        );
+        if matches!(case, "new" | "unassigned") {
+            assert!(writes.contains("assignees[]=pederbe"));
+        }
+        if case == "new" {
+            for detail in [
+                "## Problem",
+                "## Desired outcome",
+                "## Evidence",
+                "RUSTUP_TOOLCHAIN=1.101.1 bash scripts/check.sh --clippy",
+                "example/project/actions/runs/99",
+                "[Linux](link-a)",
+                "[Windows](link-b)",
+                "<!-- esdieff-stable-clippy:1.101.1 -->",
+            ] {
+                assert!(writes.contains(detail), "{detail}");
+            }
+        }
+    }
+}
