@@ -10,24 +10,6 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
 };
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn human_delivery_fallback_keeps_status_and_authoritative_totals() {
-        let catalogue = Catalogue::from_inputs(&[SourceInput::failed("missing")]).unwrap();
-        let report = catalogue.check(esdieff::CheckRequest::new()).unwrap();
-        let prefix = "Document not written: \"model.json\"\n";
-        for body in ["{}".to_owned(), "x".repeat(8 * 1024 * 1024)] {
-            let output = delivery_report(body, prefix, report.outcome());
-            assert!(output.starts_with(prefix));
-            assert!(output.contains("Run: undetermined\nComplete: false\n"));
-            assert!(output.contains("Errors: 0, warnings: 0, notices: 0, incomplete checks: 8\n"));
-            assert!(output.contains("Report details omitted"));
-            assert!(output.len() < 8 * 1024 * 1024);
-        }
-    }
-}
 pub(super) type Error = (u8, String);
 pub(super) fn usage(message: impl Into<String>) -> Error {
     (2, message.into())
@@ -808,5 +790,24 @@ impl Delivery {
                     self.document_status(document.is_some())
                 ))
             })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn human_delivery_fallback_keeps_status_and_authoritative_totals() {
+        let catalogue = Catalogue::from_inputs(&[SourceInput::failed("missing")]).unwrap();
+        let report = catalogue.check(esdieff::CheckRequest::new()).unwrap();
+        let prefix = "Document not written: \"model.json\"\n";
+        for body in ["{}".to_owned(), "x".repeat(8 * 1024 * 1024)] {
+            let output = delivery_report(body, prefix, report.outcome());
+            assert!(output.starts_with(prefix));
+            assert!(output.contains("Run: undetermined\nComplete: false\n"));
+            assert!(output.contains("Errors: 0, warnings: 0, notices: 0, incomplete checks: 8\n"));
+            assert!(output.contains("Report details omitted"));
+            assert!(output.len() < 8 * 1024 * 1024);
+        }
     }
 }
