@@ -204,7 +204,7 @@ _Avoid_: `required`, which constrains entries within map data.
 
 ### Esdieff composition vocabulary
 
-These terms describe Esdieff's effective views and recorded interpretations. Reference relocation follows [ADR 0036: Copied reference relocation](docs/adr/0036-copied-reference-relocation.md). Content and default origins follow [ADR 0020: Owned effective views and nearest origins](docs/adr/0020-owned-effective-views-and-nearest-origins.md).
+These terms describe Esdieff's effective views and recorded interpretations. Nested `sdfRef` expansion follows [ADR 0062](docs/adr/0062-nested-sdfref-expansion.md). Required declaration selection follows [ADR 0036](docs/adr/0036-copied-reference-relocation.md). Content and default origins follow [ADR 0020](docs/adr/0020-owned-effective-views-and-nearest-origins.md).
 
 **Copied reference**:
 An Esdieff term for a name reference contributed by a reused definition rather than authored in the importing definition's composition patch.
@@ -214,7 +214,7 @@ _Avoid_: Inherited reference.
 An Esdieff term for a copied reference whose target, read in its authoring document's context, is the reused definition or one of its descendants.
 
 **Reference relocation**:
-Esdieff's interpretation that an internal copied reference selects the corresponding position in the importing definition. This interpretation is recorded in ADR 0036 and is not an explicit rule of RFC 9880.
+Esdieff's interpretation that an internal copied `sdfRequired` pointer selects the declaration at the corresponding position in the importing definition. An `sdfRef` inside the reused definition expands against its original target before the enclosing composition patch applies.
 _Avoid_: Rebinding, rebasing.
 
 **Effective definition**:

@@ -13,6 +13,7 @@ use siren_support::{ALARM, RELOCATION, catalogue, codes, siren};
 
 const BASE: &[u8] = include_bytes!("../fixtures/copied-reference/base.sdf.json");
 const DEVICE: &[u8] = include_bytes!("../fixtures/copied-reference/device.sdf.json");
+const EXPANSION: &str = "nested-sdfref-expansion/1";
 
 /// The effective required declaration outcome at `pointer` in the source
 /// `key`: completion, notices, and each reference's status with its targets'
@@ -192,7 +193,7 @@ fn a_boolean_reinserted_at_the_relocated_coordinate_is_the_one_required() {
             "complete": false,
             "notices": 1,
             "references": [["missing", []]],
-            "interpretations": [RELOCATION],
+            "interpretations": [RELOCATION, EXPANSION],
         })
     );
     assert_eq!(
@@ -206,7 +207,7 @@ fn a_boolean_reinserted_at_the_relocated_coordinate_is_the_one_required() {
                 "/sdfObject/Product/sdfProperty/value",
                 "established"
             ]]]],
-            "interpretations": [RELOCATION],
+            "interpretations": [RELOCATION, EXPANSION],
         })
     );
     let id = catalogue.source_id("device").unwrap();
@@ -426,7 +427,7 @@ fn a_nested_copy_relocates_the_requirement_again() {
                     format!("/sdfObject/{importer}/sdfProperty/value"),
                     "established"
                 ]]]],
-                "interpretations": [RELOCATION],
+                "interpretations": [RELOCATION, EXPANSION],
             }),
             "{importer}"
         );
@@ -456,7 +457,7 @@ fn a_nested_copy_relocates_the_requirement_again() {
                 "/sdfThing/Plain/sdfObject/inner/sdfProperty/p",
                 "established"
             ]]]],
-            "interpretations": [RELOCATION],
+            "interpretations": [RELOCATION, EXPANSION],
         })
     );
 }

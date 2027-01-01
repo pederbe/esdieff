@@ -53,8 +53,9 @@ fn cli_examples_check_and_inspect_final_context_values_and_origins() {
     );
     assert_eq!(
         wire["result"]["json"]["sdfContext"]["calibration"]["maximum"],
-        5
+        10
     );
+    assert_eq!(wire["result"]["json"]["sdfData"]["Offset"]["maximum"], 5);
     assert_eq!(
         wire["result"]["json"]["sdfContext"]["assetTag"]["minLength"],
         1
@@ -73,8 +74,8 @@ fn cli_examples_check_and_inspect_final_context_values_and_origins() {
         ),
         (
             "calibration/maximum",
-            "override",
-            "/sdfThing/Installation/sdfObject/sensor/sdfData/Offset/maximum",
+            "inherited",
+            "/sdfObject/Sensor/sdfData/Offset/maximum",
             "/sdfObject/Sensor/sdfContext/calibration/sdfRef",
         ),
         (

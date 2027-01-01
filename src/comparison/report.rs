@@ -91,9 +91,11 @@ fn wire(comparison: &RevisionComparison<'_>) -> Value {
     // `check` names them, then the comparison's own.
     let mut interpretations: Vec<_> = comparison.registry.interpretation_ids().collect();
     interpretations.extend(comparison.interpretations.ids());
-    if comparison.relocation {
-        interpretations.push("copied-reference-relocation/1");
+    let mut composition = crate::effective::CompositionUse::default();
+    for model in &comparison.models {
+        composition.include(model.composition_use);
     }
+    interpretations.extend(composition.ids());
     if comparison.undeclared {
         interpretations.push("undeclared-extensions-ignorable/1");
     }

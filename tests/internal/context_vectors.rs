@@ -42,6 +42,10 @@ fn selected_context_generates_deterministic_final_bounds_and_outside_values() {
     assert_eq!(result.selector(), Some((SampleKind::Context, CALIBRATION)));
     let wire: Value = serde_json::from_str(&result.to_json()).unwrap();
     assert_eq!(
+        wire["baseline"]["interpretations"],
+        json!(["nested-sdfref-expansion/1"])
+    );
+    assert_eq!(
         wire["baseline"]["extensions"][0]["id"],
         "draft-ietf-asdf-sdf-nonaffordance-06"
     );
@@ -55,9 +59,9 @@ fn selected_context_generates_deterministic_final_bounds_and_outside_values() {
         .collect();
     for expected in [
         ("minimum", "-10", Admission::Admitted),
-        ("maximum", "5", Admission::Admitted),
+        ("maximum", "10", Admission::Admitted),
         ("below_minimum", "-11", Admission::Rejected),
-        ("above_maximum", "6", Admission::Rejected),
+        ("above_maximum", "11", Admission::Rejected),
         ("null", "null", Admission::Rejected),
     ] {
         assert!(values.contains(&expected), "{values:?}");
@@ -393,6 +397,12 @@ fn generated_context_vectors_replay_against_the_same_model() {
         assert_eq!(replay.count(TraceOutcome::Failed), 0);
         assert_eq!(replay.count(TraceOutcome::Undetermined), 0);
         let wire: Value = serde_json::from_str(&replay.to_json()).unwrap();
+        if pointer == CALIBRATION {
+            assert_eq!(
+                wire["baseline"]["interpretations"],
+                json!(["nested-sdfref-expansion/1"])
+            );
+        }
         assert_eq!(
             wire["baseline"]["extensions"][0]["id"],
             "draft-ietf-asdf-sdf-nonaffordance-06"

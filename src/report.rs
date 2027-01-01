@@ -2840,25 +2840,17 @@ impl Report<'_> {
                     .and_then(|state| state.format_use)
                     .unwrap_or(0),
         };
+        let mut composition = crate::effective::CompositionUse::default();
+        for model in &self.effective {
+            composition.include(model.composition_use);
+        }
+        if let Some(required) = &self.required {
+            composition.include(required.composition_use);
+        }
         base["baseline"]["interpretations"]
             .as_array_mut()
             .expect("interpretation array")
-            .extend(used.ids().map(|id| json!(id)));
-        // Recorded on actual use, following ADR 0036: Copied reference relocation.
-        if self
-            .effective
-            .iter()
-            .any(|model| model.relocation_interpretation)
-            || self
-                .required
-                .as_ref()
-                .is_some_and(|required| required.relocation_interpretation)
-        {
-            base["baseline"]["interpretations"]
-                .as_array_mut()
-                .expect("interpretation array")
-                .push(json!("copied-reference-relocation/1"));
-        }
+            .extend(used.ids().chain(composition.ids()).map(|id| json!(id)));
         // Recorded on actual use, following ADR 0037: Undeclared extension vocabulary.
         let recorded_consulted = self.registry.consulted
             & crate::registry::bits(crate::registry::RECORDED_EXTENSION_RECORDS)

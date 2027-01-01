@@ -245,5 +245,5 @@ and its text add 4608 bytes to the Full extension bound, so D is 62792 and
 2D+208=125792=4E with E=31448. Six synthetic all-cap records occupy 3175 bytes,
 and the projected fixed wire of 7271 bytes fits the new 7680-byte ceiling. The
 six actual records occupy 2647 bytes, the OMNA record 453 of them. Two
-generations, growth and owners of the actual maximum graph use 73732 of 125792
+generations, growth and owners of the actual maximum graph use 73848 of 125792
 available bytes.

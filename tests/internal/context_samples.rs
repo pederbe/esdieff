@@ -135,8 +135,9 @@ fn typed_context_selection_keeps_same_name_property_and_request_errors_distinct(
 #[test]
 fn inherited_and_referenced_context_values_use_refinements_and_preserve_origins() {
     for (tail, value, admission) in [
-        ("calibration", "5", Admission::Admitted),
-        ("calibration", "6", Admission::Rejected),
+        ("calibration", "6", Admission::Admitted),
+        ("calibration", "10", Admission::Admitted),
+        ("calibration", "11", Admission::Rejected),
         ("assetTag", r#""A-17""#, Admission::Admitted),
         ("assetTag", r#""A-18""#, Admission::Rejected),
         (
@@ -174,11 +175,11 @@ fn inherited_and_referenced_context_values_use_refinements_and_preserve_origins(
                 .unwrap();
             assert_eq!(
                 origin["sources"][0]["source_id"],
-                catalogue.source_id("model").unwrap().get()
+                catalogue.source_id("base").unwrap().get()
             );
             assert_eq!(
                 origin["sources"][0]["pointer"],
-                "/sdfThing/Installation/sdfObject/sensor/sdfData/Offset/maximum"
+                "/sdfObject/Sensor/sdfData/Offset/maximum"
             );
             assert_eq!(
                 origin["consumer"]["pointer"],

@@ -166,9 +166,8 @@ pub(crate) struct Collection<'a> {
     pub(crate) errors: u32,
     pub(crate) notices: u32,
     pub(crate) conditions: u32,
-    /// The collection relied on `copied-reference-relocation/1`, which a
-    /// source view reports without an effective model.
-    pub(crate) relocation_interpretation: bool,
+    /// A source view reports these uses without an effective model.
+    pub(crate) composition_use: CompositionUse,
     /// Every definition in the requested context was visited, so no owner is missing,
     /// although an owner's own relationships may still be unfinished.
     pub(crate) traversed: bool,
@@ -176,7 +175,7 @@ pub(crate) struct Collection<'a> {
 impl<'a> Collection<'a> {
     fn new() -> Self {
         Self {
-            relocation_interpretation: false,
+            composition_use: CompositionUse::default(),
             traversed: true,
             state: RequiredDeclarationsState::Available,
             complete: true,
@@ -735,7 +734,7 @@ impl<'a> Resolver<'a> {
         };
         let copied_through = self.model.nodes[syntax].context;
         let selected = self.pointer_source(source, copied_through.is_some())?;
-        let (selected, relocated) = self.relocate(selected, copied_through)?;
+        let (selected, relocated) = self.relocate_required(selected, copied_through)?;
         if let Some((document, pointer)) = relocated {
             return Ok((selected, (document == self.model.source).then_some(pointer)));
         }
@@ -960,7 +959,7 @@ impl<'a> Resolver<'a> {
         if !collection.complete && !collection.owners.is_empty() {
             collection.state = RequiredDeclarationsState::Partial;
         }
-        collection.relocation_interpretation = self.model.relocation_interpretation;
+        collection.composition_use = self.model.composition_use;
         collection
     }
     fn inspect_required_reference(

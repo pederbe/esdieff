@@ -223,6 +223,9 @@ pub(crate) struct Node<'a> {
     pub(crate) kind: OriginKind,
     pub(crate) previous: Option<JsonView<'a>>,
     pub(crate) deleted: bool,
+    // A map created after a deletion or scalar starts empty even when these
+    // patches are later applied to a lazily expanded target.
+    reset_map: bool,
     pub(crate) unavailable: Option<Failure>,
     pub(crate) meaning_unavailable: Option<Failure>,
     pub(crate) donor_unavailable: Option<Failure>,
@@ -346,6 +349,29 @@ impl CopiedBoundaries {
         Self::beneath(None)
     }
 }
+/// Composition rules consulted by this operation. An enclosed sdfRef can use
+/// its author's namespace mappings (ADR 0036) and expand before the enclosing
+/// patch (ADR 0062) in the same lookup.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct CompositionUse {
+    pub(crate) relocation: bool,
+    pub(crate) nested_sdfref: bool,
+}
+
+impl CompositionUse {
+    pub(crate) fn include(&mut self, other: Self) {
+        self.relocation |= other.relocation;
+        self.nested_sdfref |= other.nested_sdfref;
+    }
+
+    pub(crate) fn ids(self) -> impl Iterator<Item = &'static str> {
+        self.relocation
+            .then_some("copied-reference-relocation/1")
+            .into_iter()
+            .chain(self.nested_sdfref.then_some("nested-sdfref-expansion/1"))
+    }
+}
+
 pub struct EffectiveModel<'a> {
     pub(crate) catalogue: &'a Catalogue,
     pub(crate) source: SourceId,
@@ -362,9 +388,7 @@ pub struct EffectiveModel<'a> {
     pub(crate) dependencies: Vec<SourceId>,
     pub(crate) unavailable_dependencies: Vec<SourceId>,
     pub(crate) dependency_unknown: bool,
-    /// Requested work relied on `copied-reference-relocation/1` from ADR 0036:
-    /// Copied reference relocation.
-    pub(crate) relocation_interpretation: bool,
+    pub(crate) composition_use: CompositionUse,
     complete_apart_from_required: bool,
     pub(crate) reference_errors: u32,
     /// The authored references with a counted definite failure, as source and
@@ -843,8 +867,8 @@ impl<'a> ScimResolver<'a> {
         charge(&mut self.0.work, work) && charge(&mut self.0.allocation, allocation)
     }
 
-    pub(crate) fn used_relocation(&self) -> bool {
-        self.0.model.relocation_interpretation
+    pub(crate) fn composition_use(&self) -> CompositionUse {
+        self.0.model.composition_use
     }
 
     pub(crate) fn select(&mut self, namespace: &str, pointer: &str) -> GlobalCoordinate {
@@ -1003,25 +1027,14 @@ impl<'a> Resolver<'a> {
                         if role.reference_context()
                             && self.model.nodes[job.node].source.kind() == JsonKind::Map
                         {
-                            if matches!(role, Role::DirectItem)
-                                && let Some(reference) = self.find(job.node, "sdfRef")?
-                                && !self.model.nodes[reference].deleted
-                            {
-                                self.model.nodes[job.node].needed_ref =
-                                    Some(self.model.nodes[reference].source);
-                                self.model.nodes[job.node].unavailable = Some(Failure::meaning(
-                                    "direct-item reference import meaning unresolved",
-                                ));
-                            } else {
-                                let context_data = EffectiveJson {
-                                    model: &self.model,
-                                    node: job.node,
-                                }
-                                .context_data();
-                                match self.expand(job.node, job.active, context_data) {
-                                    Ok(active) => job.active = active,
-                                    Err(reason) => self.expansion_failed(job.node, reason)?,
-                                }
+                            let context_data = EffectiveJson {
+                                model: &self.model,
+                                node: job.node,
+                            }
+                            .context_data();
+                            match self.expand(job.node, job.active, context_data) {
+                                Ok(active) => job.active = active,
+                                Err(reason) => self.expansion_failed(job.node, reason)?,
                             }
                         }
                         self.model.nodes[job.node].role = Some(role);
@@ -1413,7 +1426,7 @@ impl<'a> Resolver<'a> {
                 dependencies: Vec::new(),
                 unavailable_dependencies: Vec::new(),
                 dependency_unknown: false,
-                relocation_interpretation: false,
+                composition_use: CompositionUse::default(),
                 complete_apart_from_required: false,
                 reference_errors: 0,
                 definite_references: Vec::new(),
@@ -1827,6 +1840,7 @@ impl<'a> Resolver<'a> {
                 kind,
                 previous: None,
                 deleted: false,
+                reset_map: false,
                 unavailable: None,
                 sample_skipped: false,
                 sample_stage: SampleStage::Deferred,
@@ -1959,7 +1973,7 @@ impl<'a> Resolver<'a> {
             }
             let found = self.find(parent, key)?;
             if patch.kind() == JsonKind::Null {
-                self.delete_member(parent, found, patch, key, context)?;
+                self.delete_member(parent, found, patch, key, context, None)?;
                 continue;
             }
             if patch.kind() == JsonKind::Map {
@@ -1995,6 +2009,7 @@ impl<'a> Resolver<'a> {
         source: JsonView<'a>,
         key: &'a str,
         context: Option<usize>,
+        deferred_ref: Option<JsonView<'a>>,
     ) -> Result<(), Failure> {
         self.invalidate_sample_owner(parent)?;
         let id = if let Some(id) = found {
@@ -2012,7 +2027,14 @@ impl<'a> Resolver<'a> {
             id
         };
         let n = &mut self.model.nodes[id];
-        n.previous = found.map(|_| n.source);
+        // A composed patch can itself carry a nested reference followed by
+        // a null patch. Keep that reference and its author across merges.
+        if let Some(reference) = deferred_ref {
+            n.previous = Some(reference);
+            n.context = context;
+        } else if !n.deleted || key != "sdfRef" {
+            n.previous = found.map(|_| n.source);
+        }
         n.source = source;
         n.deleted = true;
         n.kind = OriginKind::Deleted;
@@ -2035,6 +2057,7 @@ impl<'a> Resolver<'a> {
             }
             if n.source.kind() != JsonKind::Map || n.deleted {
                 n.first = None;
+                n.reset_map = true;
             }
             n.previous = Some(n.source);
             n.source = source;
@@ -2107,6 +2130,7 @@ impl<'a> Resolver<'a> {
             self.shallow(json, parent, key, index, context, kind)?
         };
         self.model.nodes[root].declaration_source = self.model.nodes[source].declaration_source;
+        self.model.nodes[root].reset_map = self.model.nodes[source].reset_map;
         let mut frames = Vec::new();
         push(
             &mut frames,
@@ -2133,6 +2157,7 @@ impl<'a> Resolver<'a> {
                 self.shallow(json, Some(parent), key, index, context, kind)?
             };
             self.model.nodes[id].deleted = deleted;
+            self.model.nodes[id].reset_map = self.model.nodes[source].reset_map;
             self.model.nodes[id].previous = old;
             self.model.nodes[id].declaration_source = self.model.nodes[source].declaration_source;
             if let Some(previous) = previous {
@@ -2193,13 +2218,23 @@ impl<'a> Resolver<'a> {
             };
             let found = self.find(parent, key)?;
             if deleted || source.kind() == JsonKind::Null {
-                self.delete_member(parent, found, source, key, context)?;
+                let deferred = if deleted && key == "sdfRef" {
+                    self.model.nodes[patch].previous
+                } else {
+                    None
+                };
+                self.delete_member(parent, found, source, key, context, deferred)?;
                 continue;
             }
             if source.kind() == JsonKind::Map {
                 let introduced = found.is_none_or(|id| self.model.nodes[id].deleted);
                 let id = self.map_member(parent, found, source, key, context, kind)?;
-                if introduced {
+                let reset = self.model.nodes[patch].reset_map;
+                if reset {
+                    self.model.nodes[id].first = None;
+                    self.model.nodes[id].reset_map = true;
+                }
+                if introduced || reset {
                     self.model.nodes[id].declaration_source =
                         self.model.nodes[patch].declaration_source;
                 }
@@ -2496,23 +2531,10 @@ impl<'a> Resolver<'a> {
             if let Position::Vocabulary(role) = position
                 && role.reference_context()
             {
-                let origin = match composed {
-                    None if view.kind() == JsonKind::Map
-                        && self.source_field(view, "sdfRef")?.is_some() =>
-                    {
-                        Some(Element::Written(view))
-                    }
-                    Some(node)
-                        if self.model.nodes[node].source.kind() == JsonKind::Map
-                            && self
-                                .find(node, "sdfRef")?
-                                .is_some_and(|id| !self.model.nodes[id].deleted) =>
-                    {
-                        Some(Element::Composed(node))
-                    }
-                    _ => None,
-                };
-                if let Some(origin) = origin {
+                let origin = composed.map_or(Element::Written(view), Element::Composed);
+                if self.element_kind(origin) == JsonKind::Map
+                    && self.reference_for_expansion(origin)?.is_some()
+                {
                     if matches!(role, Role::DirectItem) {
                         return Err(Failure::meaning(
                             "direct-item reference import meaning unresolved",
@@ -2572,7 +2594,7 @@ impl<'a> Resolver<'a> {
                     // The target is missing. When the written document has an
                     // element at the target's pointer, composition removed it.
                     if tokens.peek().is_none() && written.is_some() {
-                        self.model.relocation_interpretation = true;
+                        self.model.composition_use.relocation = true;
                     }
                     return Ok(None);
                 }
@@ -2588,7 +2610,7 @@ impl<'a> Resolver<'a> {
                     self.composed_only(node, written)?
                 };
                 if relocated {
-                    self.model.relocation_interpretation = true;
+                    self.model.composition_use.relocation = true;
                 }
                 Element::Composed(node)
             }
@@ -2777,7 +2799,7 @@ impl<'a> Resolver<'a> {
     ) -> Result<String, Failure> {
         let (prefix, tail) = self.curie_parts(text)?;
         if copied {
-            self.model.relocation_interpretation = true;
+            self.model.composition_use.relocation = true;
         }
         let root = reference
             .source
@@ -3003,6 +3025,30 @@ impl<'a> Resolver<'a> {
         )?;
         Ok(())
     }
+    /// Only call at a reference-bearing role. A patch can supply a new sdfRef
+    /// or change its siblings. A null patch for the member itself removes
+    /// nothing from the already expanded map, so the deferred lookup still
+    /// needs the earlier reference. Deleting the entire map skips this lookup.
+    fn reference_for_expansion(
+        &mut self,
+        element: Element<'a>,
+    ) -> Result<Option<(JsonView<'a>, Option<usize>)>, Failure> {
+        Ok(match element {
+            Element::Written(json) => self
+                .source_field(json, "sdfRef")?
+                .map(|reference| (reference, None)),
+            Element::Composed(node) => self.find(node, "sdfRef")?.and_then(|id| {
+                let member = &self.model.nodes[id];
+                let reference = if member.deleted {
+                    member.previous?
+                } else {
+                    member.source
+                };
+                Some((reference, member.context))
+            }),
+        })
+    }
+
     fn expand(
         &mut self,
         node: usize,
@@ -3010,19 +3056,19 @@ impl<'a> Resolver<'a> {
         context_data: bool,
     ) -> Result<Option<usize>, Failure> {
         let source = self.model.nodes[node].source;
-        // The `sdfRef` member's own context decides whether it is copied, so a patch
-        // that touches only sibling qualities leaves it copied, following ADR 0036:
-        // Copied reference relocation. Its source JSON belongs to the document that
-        // wrote it, whose namespace mappings assemble a copied CURIE.
-        let (first_ref, mut context) = match self.find(node, "sdfRef")? {
-            Some(id) if !self.model.nodes[id].deleted => {
-                (self.model.nodes[id].source, self.model.nodes[id].context)
-            }
-            _ => return Ok(active),
+        let Some((first_ref, mut context)) =
+            self.reference_for_expansion(Element::Composed(node))?
+        else {
+            return Ok(active);
         };
+        if matches!(self.model.nodes[node].role, Some(Role::DirectItem)) {
+            self.model.nodes[node].needed_ref = Some(first_ref);
+            return Err(Failure::meaning(
+                "direct-item reference import meaning unresolved",
+            ));
+        }
         let mut reference = first_ref;
-        // The boundary the current reference was copied through, if any.
-        let mut copied_through = context;
+        let mut copied = context.is_some();
         // The current layer of the target root chain. `None` is the expanding node
         // itself, which merges last as the consumer's patch.
         let mut current: Option<Element<'a>> = None;
@@ -3040,8 +3086,11 @@ impl<'a> Resolver<'a> {
                 }
                 return Err(Failure::limit("reference application limit"));
             }
-            let selected = self.pointer_source(reference, copied_through.is_some())?;
-            let (selected, _) = self.relocate(selected, copied_through)?;
+            // Resolve lazily, as if the target's nested sdfRef had expanded
+            // before the enclosing patch. Keep the authored target even when
+            // the importer changed or deleted its own copy (ADR 0062).
+            let selected = self.pointer_source(reference, copied)?;
+            self.model.composition_use.nested_sdfref |= copied;
             // Context-to-Context reuse keeps the same absent-default boundary.
             // Exporting that content into a base-SDF role still needs a policy
             // for defaults, so retain its scoped limitation under ADR 0047.
@@ -3112,19 +3161,11 @@ impl<'a> Resolver<'a> {
             current = Some(selected.target);
             // A written target's own reference is original in its document. A
             // composed target's reference may itself have been copied.
-            let next = match selected.target {
-                Element::Composed(target) => self
-                    .find(target, "sdfRef")?
-                    .filter(|id| !self.model.nodes[*id].deleted)
-                    .map(|id| (self.model.nodes[id].source, self.model.nodes[id].context)),
-                Element::Written(target) => self
-                    .source_field(target, "sdfRef")?
-                    .map(|json| (json, None)),
+            let Some((next, origin)) = self.reference_for_expansion(selected.target)? else {
+                break;
             };
-            (reference, copied_through) = match next {
-                None => break,
-                Some(next) => next,
-            };
+            reference = next;
+            copied = origin.is_some();
         }
         let new = match current.expect("an expanded reference has a target") {
             Element::Written(json) => {
@@ -3164,16 +3205,6 @@ impl<'a> Resolver<'a> {
             }
             if role.reference_context() && self.model.nodes[job.node].source.kind() == JsonKind::Map
             {
-                if matches!(role, Role::DirectItem)
-                    && let Some(id) = self.find(job.node, "sdfRef")?
-                    && !self.model.nodes[id].deleted
-                {
-                    self.model.nodes[job.node].needed_ref = Some(self.model.nodes[id].source);
-                    self.model.nodes[job.node].unavailable = Some(Failure::meaning(
-                        "direct-item reference import meaning unresolved",
-                    ));
-                    return Ok(());
-                }
                 let context_data = EffectiveJson {
                     model: &self.model,
                     node: job.node,
@@ -3252,16 +3283,6 @@ impl<'a> Resolver<'a> {
                 self.model.nodes[node].role = Some(role);
                 if role.reference_context() && self.model.nodes[node].source.kind() == JsonKind::Map
                 {
-                    if matches!(role, Role::DirectItem)
-                        && let Some(id) = self.find(node, "sdfRef")?
-                        && !self.model.nodes[id].deleted
-                    {
-                        self.model.nodes[node].needed_ref = Some(self.model.nodes[id].source);
-                        self.model.nodes[node].unavailable = Some(Failure::meaning(
-                            "direct-item reference import meaning unresolved",
-                        ));
-                        return Ok((Some(node), position, active));
-                    }
                     let context_data = EffectiveJson {
                         model: &self.model,
                         node,
@@ -3316,14 +3337,14 @@ impl<'a> Resolver<'a> {
         Ok((Some(node), position, active))
     }
 
-    /// Relocates a copied reference's target through the copy boundaries it was
+    /// Relocates a copied sdfRequired target through the copy boundaries it was
     /// copied through, from the innermost outwards. At each boundary, a target
     /// that is the copied definition or lies beneath it by pointer tokens moves to
     /// the corresponding position in the importing definition. The final position
     /// is selected in the resolved model and returned with its document and
     /// pointer. A target that no boundary relocates stays as it is, with no
     /// position. Follows ADR 0036: Copied reference relocation.
-    fn relocate(
+    fn relocate_required(
         &mut self,
         target: Selected<'a>,
         copied_through: Option<usize>,
@@ -3332,7 +3353,7 @@ impl<'a> Resolver<'a> {
         else {
             return Ok((target, None));
         };
-        self.model.relocation_interpretation = true;
+        self.model.composition_use.relocation = true;
         let root = self
             .model
             .catalogue

@@ -2,7 +2,7 @@
 //! Only an `sdfRef` member or `sdfRequired` array written in the composition
 //! patch is the importer's own reference. A copied CURIE is read with the
 //! namespace mappings of the document that wrote it.
-//! Follows ADR 0036: Copied reference relocation.
+//! Follows ADR 0036: Copied reference relocation and ADR 0062: Nested sdfRef expansion.
 use esdieff::{Assessment, Catalogue, CheckRequest, InspectRequest, SourceInput, View};
 use serde_json::{Value, json};
 
@@ -110,15 +110,13 @@ fn patching_a_copied_property_description_leaves_its_same_document_reference_cop
         pointer,
     );
     assert_eq!(touched, untouched);
-    assert!(
-        !(touched["complete"] == true && touched["json"]["minimum"] == 0),
-        "the source's minimum ignores the importer's refinement: {touched}"
-    );
+    assert_eq!(touched["complete"], true, "{touched}");
+    assert_eq!(touched["json"], json!({"type": "number", "minimum": 0}));
 }
 
 #[test]
 fn patching_a_copied_property_description_leaves_its_curie_reference_copied() {
-    for (property, internal) in [("qualified", true), ("outside", false)] {
+    for property in ["qualified", "outside"] {
         let pointer = format!("/sdfObject/Device/sdfProperty/{property}");
         let untouched = effective(DEVICE, &pointer);
         let touched = effective(
@@ -126,12 +124,8 @@ fn patching_a_copied_property_description_leaves_its_curie_reference_copied() {
             &pointer,
         );
         assert_eq!(touched, untouched, "{property}");
-        if internal {
-            assert!(
-                !(touched["complete"] == true && touched["json"]["minimum"] == 0),
-                "the source's minimum ignores the importer's refinement: {touched}"
-            );
-        }
+        assert_eq!(touched["complete"], true, "{touched}");
+        assert_eq!(touched["json"], json!({"type": "number", "minimum": 0}));
     }
 }
 
@@ -354,14 +348,12 @@ fn copied_required_curies_use_the_prefixes_of_the_document_that_wrote_them() {
 }
 
 #[test]
-fn a_copied_curie_into_the_copied_definition_relocates_with_the_sources_prefixes() {
-    // `p:#/sdfObject/Base/sdfData/measurement` read with the source's prefixes lies
-    // inside the copied `Base`, so it relocates to the importer's refined copy.
+fn a_copied_curie_into_the_copied_definition_keeps_the_sources_measurement() {
     // The importer's own `p` would select its lookalike with minimum 99.
     let qualified = effective(DEVICE, "/sdfObject/Device/sdfProperty/qualified");
     assert_eq!(qualified["complete"], true, "{qualified}");
     assert_eq!(qualified["conditions"], json!([]));
-    assert_eq!(qualified["json"], json!({"type": "number", "minimum": 10}));
+    assert_eq!(qualified["json"], json!({"type": "number", "minimum": 0}));
 }
 
 /// The outcome errors and the code, severity and primary location of each

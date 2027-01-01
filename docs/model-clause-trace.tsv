@@ -37,7 +37,7 @@ B035	M019	model copied target/ref removal
 B036	M019	model target-root recursion
 B037	M019	model Merge Patch
 B038	M019	model consumer-role assessment
-B039	M019	model scoped cycles/copied reference relocation
+B039	M019	model scoped cycles/nested sdfRef expansion
 B040	M020	model declaration requiredness
 B041	M020	model target class/identity
 B042	M020	model abbreviated all-matching classes

@@ -558,7 +558,6 @@ impl<'a> ComparisonRequest<'a> {
                 }
             }
         }
-        let relocation = models.iter().any(|model| model.relocation_interpretation);
         // The comparison consults no recorded extension evidence.
         let undeclared = allowance.budget.set_aside.relies_on_reading(false);
         let mut comparison = RevisionComparison {
@@ -575,7 +574,6 @@ impl<'a> ComparisonRequest<'a> {
             removed,
             added,
             warnings,
-            relocation,
             undeclared,
             registry,
             interpretations,
@@ -686,7 +684,6 @@ pub struct RevisionComparison<'a> {
     added: Vec<SourceId>,
     /// The version warnings of compared document pairs, in the earlier revision's source order.
     warnings: Vec<VersionWarning<'a>>,
-    relocation: bool,
     /// A classification relied on `undeclared-extensions-ignorable/1`.
     undeclared: bool,
     /// The bundled recorded evidence and registry sections unit and content-format comparison

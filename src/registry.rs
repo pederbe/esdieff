@@ -6,9 +6,8 @@ use std::ops::Range;
 
 pub(crate) const FULL_RESERVE: usize = 31448;
 // Four registry interpretations can coexist with civil, byte, Unix, both UUID,
-// copied reference relocation and undeclared extension interpretations appended
-// by the Full report producer.
-const MAX_FULL_INTERPRETATIONS: usize = 11;
+// both composition rules and undeclared extension vocabulary.
+const MAX_FULL_INTERPRETATIONS: usize = 12;
 // The longest appended identifier, `undeclared-extensions-ignorable/1`, has 33
 // bytes.
 const MAX_INTERPRETATION_BYTES: usize = 40;
@@ -230,7 +229,7 @@ pub(crate) fn qualify() -> Result<(), &'static str> {
         return Err("registry map growth exceeds qualified fixed envelope");
     }
     // At the ninth interpretation, growth keeps the old8 and new16 backing
-    // briefly live, and the tenth and eleventh fit the new16. The registry
+    // briefly live, and the remaining three fit the new16. The registry
     // record array has capacity8. Pay all three, plus every interpretation's
     // at-most40-byte text, from the existing combined array share: registry8
     // and interpretations4 at 128 bytes each.

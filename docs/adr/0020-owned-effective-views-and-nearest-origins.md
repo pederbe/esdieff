@@ -1,5 +1,9 @@
 # 0020: Owned effective views and nearest origins
 
+[ADR 0062](0062-nested-sdfref-expansion.md) supersedes the order and
+relocation described below for nested `sdfRef` references. Effective views
+and nearest origins still follow this record.
+
 An effective result borrows immutable catalogue sources and owns compact derived records; its typed and generic views borrow that result. Exact scalars retain original lexemes and source locations, while effective locations identify the consuming document and path without fabricated source spans. Additive effective types share the source class and data-role rules, following [ADR 0010: Domain-oriented library and caller simplicity](0010-domain-oriented-library-and-caller-simplicity.md) and [ADR 0013: Shared workflow and report guarantees](0013-shared-workflow-and-report-guarantees.md).
 
 Content explanations identify the nearest source, inheritance, override or deletion contributors. A separate default explanation identifies an established implicit semantic value without inserting JSON or inventing a source. Deleting inherited `writable:false` therefore retains the deletion explanation and the effective `true` default explanation at the same absent quality. Known named entries retain their own available or unavailable result, and an unavailable descendant leaves independently established subviews accessible.
