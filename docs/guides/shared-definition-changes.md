@@ -137,3 +137,25 @@ effect, even though `devices.sdf.json` itself did not change.
 
 If the change is intentional, continue with
 [reviewing and acknowledging intended differences](revision-comparison.md#acknowledge-the-changes-you-intend).
+
+## Override a Property inside a reused Object
+
+Suppose `Base` defines `measurement` with a minimum of 0. Its `value`
+Property uses `"sdfRef": "#/sdfObject/Base/sdfData/measurement"`. When
+`Device` reuses `Base`, the Property already has that minimum. Raising
+`Device`'s local `measurement` minimum to 10 still lets `value` accept 5.
+
+This patch also changes the Property in `Device`.
+
+```json
+{
+  "sdfRef": "#/sdfObject/Base",
+  "sdfData": {"measurement": {"minimum": 10}},
+  "sdfProperty": {"value": {"minimum": 10}}
+}
+```
+
+To reuse the local data definition instead, set the Property's `sdfRef`
+to `#/sdfObject/Device/sdfData/measurement`. Earlier versions of Esdieff
+redirected the copied pointer automatically. Check models that relied on
+that behavior when upgrading.

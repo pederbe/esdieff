@@ -25,19 +25,22 @@ fn main() -> Result<(), &'static str> {
     };
     let data = calibration.data_description().require()?;
     assert_eq!(data.number("minimum").require()?.lexeme(), "-10");
-    assert_eq!(data.number("maximum").require()?.lexeme(), "5");
+    assert_eq!(data.number("maximum").require()?.lexeme(), "10");
     assert!(matches!(calibration.readable(), Field::Absent));
     assert!(matches!(calibration.description(), Field::Absent));
 
     let maximum = model
         .explanation(&format!("{pointer}/sdfContext/calibration/maximum"))
         .require()?;
-    assert_eq!(maximum.kind(), OriginKind::Override);
+    assert_eq!(maximum.kind(), OriginKind::Inherited);
     let source = maximum.sources().next().ok_or("maximum origin")?;
-    assert_eq!(source.source_id(), id);
+    assert_eq!(
+        source.source_id(),
+        catalogue.source_id("base").ok_or("base source")?
+    );
     assert_eq!(
         source.pointer().require()?,
-        "/sdfThing/Installation/sdfObject/sensor/sdfData/Offset/maximum"
+        "/sdfObject/Sensor/sdfData/Offset/maximum"
     );
     assert_eq!(
         maximum
@@ -51,8 +54,6 @@ fn main() -> Result<(), &'static str> {
         .explanation(&format!("{pointer}/sdfContext/retired"))
         .require()?;
     assert_eq!(deletion.kind(), OriginKind::Deleted);
-    println!(
-        "Selected model checked. Calibration maximum is 5 Cel, with its override and importing reference preserved."
-    );
+    println!("Selected model checked. Calibration keeps the Sensor's maximum of 10 Cel.");
     Ok(())
 }

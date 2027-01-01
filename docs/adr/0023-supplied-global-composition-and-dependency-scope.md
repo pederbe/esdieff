@@ -1,5 +1,9 @@
 # 0023: Supplied global composition and dependency scope
 
+[ADR 0062](0062-nested-sdfref-expansion.md) supersedes relocation for nested
+`sdfRef` references. The authoring document still supplies the namespace
+mappings for each reference.
+
 [ADR 0061: Public assessments and bundled registry evidence](0061-public-assessments-and-bundled-registry-evidence.md)
 removes the explicit expanded modified assessment preset described below.
 Its checks remain in FullBaseline. The composition and dependency-scope

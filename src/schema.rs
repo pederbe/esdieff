@@ -143,11 +143,14 @@ impl Catalogue {
         // composition/export can still return a truthful refusal.
         let mut envelope_budget = OperationBudget::new(&self.limits);
         let mut tail = JsonWriter::new(2048, &mut envelope_budget, NodePolicy::Author);
-        report.extend_from_slice(if model.relocation_interpretation {
+        report.extend_from_slice(if model.composition_use.relocation {
             b",\"copied_reference_relocation\":true"
         } else {
             b",\"copied_reference_relocation\":false"
         });
+        if model.composition_use.nested_sdfref {
+            report.extend_from_slice(b",\"nested_sdfref_expansion\":true");
+        }
         let (range, reason) = match attempt {
             Ok(()) => {
                 report.extend_from_slice(

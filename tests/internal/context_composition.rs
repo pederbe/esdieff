@@ -50,8 +50,11 @@ fn supplied_groupings_preserve_refine_add_and_delete_context_with_nearest_origin
         assert_eq!(contexts["location"]["properties"]["floor"]["minimum"], 2);
         assert_eq!(contexts["location"]["required"][0], "room");
         assert_eq!(contexts["calibration"]["minimum"], -10);
-        // The internal copied reference follows the imported Offset refinement.
-        assert_eq!(contexts["calibration"]["maximum"], 5);
+        assert_eq!(
+            installation["sdfObject"]["sensor"]["sdfData"]["Offset"]["maximum"],
+            5
+        );
+        assert_eq!(contexts["calibration"]["maximum"], 10);
         assert!(contexts["calibration"].get("description").is_none());
         assert!(contexts.get("retired").is_none());
         assert_eq!(contexts["assetTag"]["const"], "A-17");
@@ -66,9 +69,9 @@ fn supplied_groupings_preserve_refine_add_and_delete_context_with_nearest_origin
             ),
             (
                 "calibration/maximum",
-                OriginKind::Override,
-                "device",
-                "/sdfThing/Installation/sdfObject/sensor/sdfData/Offset/maximum",
+                OriginKind::Inherited,
+                "base",
+                "/sdfObject/Sensor/sdfData/Offset/maximum",
                 "/sdfObject/Sensor/sdfContext/calibration/sdfRef".to_owned(),
             ),
             (
@@ -237,7 +240,7 @@ fn inspect(catalogue: &Catalogue, source: &str, pointer: &str) -> Value {
 }
 
 #[test]
-fn copied_context_reference_uses_the_refined_importing_definition() {
+fn copied_context_reference_keeps_the_original_floor_constraint() {
     let catalogue = catalogue(
         br##"{
       "sdfObject":{
@@ -254,13 +257,10 @@ fn copied_context_reference_uses_the_refined_importing_definition() {
     let wire = inspect(&catalogue, "model", "/sdfObject/Device/sdfContext/floor");
     assert_eq!(wire["result"]["state"], "available", "{wire}");
     assert_eq!(wire["result"]["json"]["type"], "integer");
-    assert_eq!(wire["result"]["json"]["minimum"], 2);
-    assert!(
-        wire["baseline"]["interpretations"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|row| row == "copied-reference-relocation/1")
+    assert_eq!(wire["result"]["json"]["minimum"], 0);
+    assert_eq!(
+        wire["baseline"]["interpretations"],
+        json!(["nested-sdfref-expansion/1"])
     );
     let id = catalogue.source_id("model").unwrap();
     let model = catalogue

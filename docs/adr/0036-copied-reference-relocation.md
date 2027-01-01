@@ -1,5 +1,9 @@
 # 0036: Copied reference relocation
 
+[ADR 0062](0062-nested-sdfref-expansion.md) supersedes relocation of nested
+`sdfRef` targets. The rules below for copied `sdfRequired` pointers, namespace
+context and lookup in the resolved model remain in force.
+
 ## Context
 
 [RFC 9880 Section 4.4](https://www.rfc-editor.org/rfc/rfc9880.html#section-4.4)

@@ -15,8 +15,13 @@ describes those operations for users. Their code is laid out as follows.
    number tokens and source locations.
 3. **Source structure.** `src/structure.rs` and `src/role.rs` establish what
    each document location is and record structural findings.
-4. **Effective view.** `src/effective.rs` composes `sdfRef` references among
-   the supplied documents and keeps the origin of each quality.
+4. **Effective view.** `src/effective.rs` resolves each nested `sdfRef` in
+   its author's document before applying the enclosing patch. It defers
+   unused work and keeps the origin of each quality, as described in
+   [ADR 0062](docs/adr/0062-nested-sdfref-expansion.md).
+   `src/effective/required.rs` separately selects the declarations named
+   by surviving `sdfRequired` entries under
+   [ADR 0036](docs/adr/0036-copied-reference-relocation.md).
 5. **Operations.** Each operation reads the catalogue and its effective views:
    model assessment (`Catalogue::check` in `src/report.rs`, with assessment
    profiles in `src/assessment.rs` and the modules for units, content formats,

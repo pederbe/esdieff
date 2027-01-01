@@ -519,10 +519,7 @@ fn author_check_findings_relate_generated_sources_to_exact_recipe_locations() {
 }
 
 #[test]
-fn copied_internal_reference_follows_the_refined_generated_declaration() {
-    // The reusable Sensor's own reference to its temperature relocates into the
-    // generated Object, where the refinement applies. Follows ADR 0036: Copied
-    // reference relocation.
+fn copied_internal_reference_keeps_the_sensors_original_temperature_limit() {
     let source = SOURCE.replace("\"sdfProperty\":{", "\"sdfProperty\":{\"linked\":{\"sdfRef\":\"base:#/sdfObject/Sensor%20~1%20indoor/sdfProperty/temperature\"},");
     let catalogue =
         Catalogue::from_inputs(&[SourceInput::supplied("base", source.as_bytes())]).unwrap();
@@ -550,8 +547,19 @@ fn copied_internal_reference_follows_the_refined_generated_declaration() {
         .require()
         .unwrap();
     let source = maximum.sources().next().unwrap();
-    assert_eq!(source.number().require().unwrap().lexeme(), "1e2");
-    assert!(result.request_origin(source).present().is_some());
+    assert_eq!(source.number().require().unwrap().lexeme(), "150");
+    assert_eq!(
+        source.source_id(),
+        result.catalogue().source_id("base").unwrap()
+    );
+    assert!(result.request_origin(source).present().is_none());
+    let direct = effective
+        .explanation(&format!("{TEMPERATURE}/maximum"))
+        .require()
+        .unwrap();
+    let refinement = direct.sources().next().unwrap();
+    assert_eq!(refinement.number().require().unwrap().lexeme(), "1e2");
+    assert!(result.request_origin(refinement).present().is_some());
 }
 
 #[test]

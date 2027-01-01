@@ -274,7 +274,7 @@ pub(crate) static DESCRIPTORS: [Descriptor; 54] = [
         id: "rfc9880.model.M019/1",
         citations: "RFC 9880 4.4-4.4.1;6.2.1",
         area: "full.composition-requiredness/1",
-        plan: "Compose inherited qualities and local overrides, relocating internal copied references to the importing definition.",
+        plan: "Expand nested sdfRef references in their authoring context before applying the enclosing patch.",
     },
     Descriptor {
         id: "rfc9880.model.M020/1",

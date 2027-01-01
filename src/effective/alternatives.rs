@@ -678,6 +678,7 @@ impl<'a> Resolver<'a> {
             kind,
             previous,
             deleted,
+            reset_map,
             unavailable,
             sample_skipped,
             sample_stage: _,
@@ -720,6 +721,7 @@ impl<'a> Resolver<'a> {
         n.declaration_source = declaration_source;
         n.previous = previous;
         n.deleted = deleted;
+        n.reset_map = reset_map;
         n.unavailable = unavailable.filter(|reason| {
             !self.sample || !sample_skipped || reason.reason != "outside requested sample context"
         });

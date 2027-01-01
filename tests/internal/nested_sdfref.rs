@@ -1,16 +1,16 @@
-//! An internal copied reference relocates to the corresponding position in the
-//! importing definition and is looked up in its resolved model, at every copy
-//! boundary. Other copied references keep their original target.
-//! Follows ADR 0036: Copied reference relocation.
+//! A nested sdfRef selects its author's target before the enclosing patch.
+//! Follows ADR 0062: Nested sdfRef expansion.
 use esdieff::{
-    Admission, Assessment, Catalogue, CheckRequest, Edit, EditRequest, EffectiveRequest, Fidelity,
-    InspectRequest, JsonBuilder, SampleKind, SampleRequest, SourceInput, View,
+    Admission, Assessment, Catalogue, CheckRequest, ComparisonRequest, Edit, EditRequest,
+    EffectiveRequest, Fidelity, InspectRequest, JsonBuilder, SampleKind, SampleRequest,
+    SchemaRequest, SourceInput, View,
 };
 use serde_json::{Value, json};
 
 const BASE: &[u8] = include_bytes!("../fixtures/copied-reference/base.sdf.json");
 const DEVICE: &[u8] = include_bytes!("../fixtures/copied-reference/device.sdf.json");
 const RELOCATION: &str = "copied-reference-relocation/1";
+const EXPANSION: &str = "nested-sdfref-expansion/1";
 
 /// `document` with `edit` applied to its parsed JSON.
 fn edited(document: &[u8], edit: impl FnOnce(&mut Value)) -> Vec<u8> {
@@ -82,9 +82,118 @@ fn number(minimum: u32) -> Value {
 }
 
 #[test]
-fn copied_measurement_follows_the_importers_refinement() {
-    // Neither the source's minimum 0 nor the importer's lookalike `Base` with
-    // minimum 99 is the copied measurement.
+fn patching_local_data_does_not_change_an_already_expanded_property() {
+    let mut document = json!({
+        "info": {"title": "Reference processing example"},
+        "sdfObject": {
+            "Base": {
+                "sdfData": {"measurement": {"type": "number", "minimum": 0}},
+                "sdfProperty": {"value": {"sdfRef": "#/sdfObject/Base/sdfData/measurement"}}
+            },
+            "Device": {
+                "sdfRef": "#/sdfObject/Base",
+                "sdfData": {"measurement": {"minimum": 10}}
+            }
+        }
+    });
+    let device = single(&document, "/sdfObject/Device");
+    assert_eq!(device["complete"], true, "{device}");
+    assert_eq!(
+        device["json"],
+        json!({
+            "sdfData": {"measurement": {"type": "number", "minimum": 10}},
+            "sdfProperty": {"value": {"type": "number", "minimum": 0}}
+        })
+    );
+    for (patch, expected) in [
+        (
+            json!({"minimum": 10}),
+            json!({"type": "number", "minimum": 10}),
+        ),
+        (
+            json!({"sdfRef": "#/sdfObject/Device/sdfData/measurement"}),
+            json!({"type": "number", "minimum": 10}),
+        ),
+        (json!({"minimum": null}), json!({"type": "number"})),
+        // The source reference has already supplied the data description.
+        // There is no sdfRef member left for Merge Patch to remove.
+        (
+            json!({"sdfRef": null}),
+            json!({"type": "number", "minimum": 0}),
+        ),
+    ] {
+        document["sdfObject"]["Device"]["sdfProperty"] = json!({"value": patch});
+        let value = single(&document, "/sdfObject/Device/sdfProperty/value");
+        assert_eq!(value["complete"], true, "{patch}: {value}");
+        assert_eq!(value["json"], expected, "{patch}");
+        assert_eq!(
+            single(&document, "/sdfObject/Base/sdfProperty/value"),
+            number(0)
+        );
+    }
+}
+
+#[test]
+fn removing_the_consumed_reference_preserves_the_reference_from_a_nested_patch() {
+    let mut document = json!({
+        "sdfData": {
+            "Original": {"type": "number", "minimum": 0},
+            "Number": {"type": "number", "minimum": 1}
+        },
+        "sdfObject": {"Core": {}},
+        "sdfThing": {
+            "Base": {"sdfObject": {"inner": {
+                "sdfRef": "#/sdfObject/Core",
+                "sdfProperty": {"value": {"sdfRef": "#/sdfData/Number"}}
+            }}},
+            "Device": {
+                "sdfRef": "#/sdfThing/Base",
+                "sdfObject": {"inner": {"sdfProperty": {"value": {"sdfRef": null}}}}
+            }
+        }
+    });
+    for properties in [
+        json!({}),
+        json!({"value": {"sdfRef": "#/sdfData/Original"}}),
+    ] {
+        document["sdfObject"]["Core"]["sdfProperty"] = properties;
+        for thing in ["Base", "Device"] {
+            let pointer = format!("/sdfThing/{thing}/sdfObject/inner/sdfProperty/value");
+            assert_eq!(single(&document, &pointer), number(1), "{thing}");
+        }
+    }
+}
+
+#[test]
+fn recreating_a_deleted_map_does_not_restore_data_from_the_nested_target() {
+    let document = json!({
+        "sdfObject": {
+            "Base": {
+                "sdfData": {"record": {"type": "object", "properties": {"old": {"type": "number"}}}},
+                "sdfProperty": {"value": {"sdfRef": "#/sdfObject/Base/sdfData/record"}}
+            },
+            "Empty": {
+                "sdfRef": "#/sdfObject/Base",
+                "sdfProperty": {"value": {"properties": null}}
+            },
+            "Device": {
+                "sdfRef": "#/sdfObject/Empty",
+                "sdfProperty": {"value": {"properties": {"new": {"type": "string"}}}}
+            }
+        }
+    });
+    let value = single(&document, "/sdfObject/Device/sdfProperty/value");
+    assert_eq!(value["complete"], true, "{value}");
+    assert_eq!(
+        value["json"],
+        json!({"type": "object", "properties": {"new": {"type": "string"}}})
+    );
+}
+
+#[test]
+fn copied_properties_keep_the_sources_measurement_across_documents() {
+    // Neither the importer's local minimum 10 nor its lookalike Base with
+    // minimum 99 changes the source's minimum.
     let without_lookalike = edited(DEVICE, |device| {
         device["sdfObject"].as_object_mut().unwrap().remove("Base");
     });
@@ -96,7 +205,7 @@ fn copied_measurement_follows_the_importers_refinement() {
                     device,
                     &format!("/sdfObject/Device/sdfProperty/{property}")
                 ),
-                number(10),
+                number(0),
                 "{property}"
             );
         }
@@ -104,10 +213,8 @@ fn copied_measurement_follows_the_importers_refinement() {
 }
 
 #[test]
-fn sample_checking_uses_the_relocated_constraints() {
-    // 5 meets the source's minimum 0 but not the importer's 10, and 50 meets 10
-    // but not the lookalike's 99.
-    for (sample, expected) in [("5", Admission::Rejected), ("50", Admission::Admitted)] {
+fn sample_checking_uses_the_sources_constraints() {
+    for (sample, expected) in [("-1", Admission::Rejected), ("5", Admission::Admitted)] {
         let catalogue = Catalogue::from_inputs(&[
             SourceInput::supplied("base", BASE),
             SourceInput::supplied("device", DEVICE),
@@ -130,12 +237,70 @@ fn sample_checking_uses_the_relocated_constraints() {
                 expected,
                 "{sample} {property}"
             );
+            let wire: Value = serde_json::from_str(&report.to_json()).unwrap();
+            let interpretations = if property == "qualified" {
+                json!([RELOCATION, EXPANSION])
+            } else {
+                json!([EXPANSION])
+            };
+            assert_eq!(wire["baseline"]["interpretations"], interpretations);
         }
     }
 }
 
 #[test]
-fn relocated_content_keeps_its_nearest_origins_and_its_own_reference_as_consumer() {
+fn changes_to_local_data_do_not_appear_as_changes_to_the_copied_property() {
+    let revision = |minimum| {
+        let device = edited(DEVICE, |device| {
+            device["sdfObject"]["Device"]["sdfData"]["measurement"]["minimum"] = json!(minimum);
+        });
+        Catalogue::from_inputs(&[
+            SourceInput::supplied("base", BASE),
+            SourceInput::supplied("device", &device),
+        ])
+        .unwrap()
+    };
+    let earlier = revision(10);
+    let later = revision(20);
+    let comparison = ComparisonRequest::new(&earlier, &later).compare().unwrap();
+    let report: Value = serde_json::from_str(&comparison.to_json()).unwrap();
+    assert_eq!(
+        report["baseline"]["interpretations"],
+        json!([RELOCATION, EXPANSION])
+    );
+    assert!(comparison.differences().next().is_none(), "{report}");
+}
+
+#[test]
+fn exported_constraints_distinguish_a_copied_reference_from_an_explicit_local_one() {
+    let device = edited(DEVICE, |device| {
+        device["sdfObject"]["Device"]["sdfProperty"] = json!({
+            "local": {"sdfRef": "#/sdfObject/Device/sdfData/measurement"}
+        });
+    });
+    let catalogue = Catalogue::from_inputs(&[
+        SourceInput::supplied("base", BASE),
+        SourceInput::supplied("device", &device),
+    ])
+    .unwrap();
+    let id = catalogue.source_id("device").unwrap();
+    for (name, minimum, copied) in [("value", 0, true), ("local", 10, false)] {
+        let pointer = format!("/sdfObject/Device/sdfProperty/{name}");
+        let result = catalogue
+            .export_schema(SchemaRequest::new(id, SampleKind::Property, &pointer))
+            .unwrap();
+        let report: Value = serde_json::from_str(result.to_json()).unwrap();
+        assert_eq!(report["schema"]["allOf"][0]["minimum"], minimum, "{report}");
+        assert_eq!(
+            report.get("nested_sdfref_expansion"),
+            copied.then_some(&Value::Bool(true))
+        );
+        assert_eq!(report["copied_reference_relocation"], !copied);
+    }
+}
+
+#[test]
+fn nested_content_keeps_its_nearest_origins_and_its_own_reference_as_consumer() {
     let catalogue = Catalogue::from_inputs(&[
         SourceInput::supplied("base", BASE),
         SourceInput::supplied("device", DEVICE),
@@ -156,7 +321,7 @@ fn relocated_content_keeps_its_nearest_origins_and_its_own_reference_as_consumer
         ("type", ("base", "/sdfObject/Base/sdfData/measurement/type")),
         (
             "minimum",
-            ("device", "/sdfObject/Device/sdfData/measurement/minimum"),
+            ("base", "/sdfObject/Base/sdfData/measurement/minimum"),
         ),
     ] {
         let explanation = model
@@ -165,7 +330,7 @@ fn relocated_content_keeps_its_nearest_origins_and_its_own_reference_as_consumer
             .unwrap();
         let sources: Vec<_> = explanation.sources().map(location).collect();
         assert_eq!(sources[0], (origin.0, origin.1.to_owned()), "{member}");
-        // The authored copied reference imports the relocated content.
+        // The nested reference remains the consumer of the source constraints.
         assert_eq!(
             location(explanation.consumer().unwrap()),
             (
@@ -199,7 +364,7 @@ fn a_sibling_whose_name_starts_with_the_copied_name_counts_as_outside() {
 }
 
 #[test]
-fn a_nested_copy_relocates_again_to_the_final_importer() {
+fn successive_copies_keep_the_original_measurement() {
     // Product copies Device, which copies Base.
     let device = edited(DEVICE, |device| {
         device["sdfObject"]["Product"] = json!({
@@ -214,7 +379,7 @@ fn a_nested_copy_relocates_again_to_the_final_importer() {
                 &device,
                 &format!("/sdfObject/Product/sdfProperty/{property}")
             ),
-            number(20),
+            number(0),
             "{property}"
         );
         assert_eq!(
@@ -223,14 +388,14 @@ fn a_nested_copy_relocates_again_to_the_final_importer() {
                 &device,
                 &format!("/sdfObject/Device/sdfProperty/{property}")
             ),
-            number(10),
+            number(0),
             "{property}"
         );
     }
 }
 
 #[test]
-fn a_copied_definition_that_copies_another_relocates_the_inner_references_first() {
+fn root_chains_and_nested_groupings_keep_the_original_measurement() {
     let document = json!({
         "info": {},
         "sdfObject": {
@@ -256,15 +421,24 @@ fn a_copied_definition_that_copies_another_relocates_the_inner_references_first(
             }
         }
     });
-    for (pointer, minimum) in [
-        ("/sdfObject/Base/sdfProperty/value", 5),
-        ("/sdfObject/Plain/sdfProperty/value", 5),
-        ("/sdfObject/Refined/sdfProperty/value", 10),
-        ("/sdfThing/Kit/sdfObject/inner/sdfProperty/value", 5),
-        ("/sdfThing/Plain/sdfObject/inner/sdfProperty/value", 5),
-        ("/sdfThing/Refined/sdfObject/inner/sdfProperty/value", 10),
+    for (object, minimum) in [
+        ("/sdfObject/Base", 5),
+        ("/sdfObject/Plain", 5),
+        ("/sdfObject/Refined", 10),
+        ("/sdfThing/Kit/sdfObject/inner", 5),
+        ("/sdfThing/Plain/sdfObject/inner", 5),
+        ("/sdfThing/Refined/sdfObject/inner", 10),
     ] {
-        assert_eq!(single(&document, pointer), number(minimum), "{pointer}");
+        assert_eq!(
+            single(&document, &format!("{object}/sdfProperty/value")),
+            number(0),
+            "{object}"
+        );
+        assert_eq!(
+            single(&document, &format!("{object}/sdfData/measurement")),
+            number(minimum),
+            "{object}"
+        );
     }
 }
 
@@ -282,28 +456,13 @@ fn an_explicit_importer_reference_to_the_sources_internal_data_keeps_the_source(
 }
 
 #[test]
-fn a_relocated_target_that_the_patch_deleted_is_missing() {
+fn deleting_the_local_measurement_preserves_the_expanded_property() {
     let device = edited(DEVICE, |device| {
         device["sdfObject"]["Device"]["sdfData"]["measurement"] = Value::Null;
     });
     for property in ["value", "qualified"] {
         let pointer = format!("/sdfObject/Device/sdfProperty/{property}");
-        let reference = format!("/sdfObject/Base/sdfProperty/{property}/sdfRef");
-        assert_eq!(
-            effective(BASE, &device, &pointer),
-            json!({
-                "complete": false,
-                "errors": 0,
-                "json": null,
-                "conditions": [[
-                    "reference.unavailable",
-                    "reference target unavailable",
-                    pointer,
-                    reference
-                ]],
-            }),
-            "{property}"
-        );
+        assert_eq!(effective(BASE, &device, &pointer), number(0), "{property}");
     }
 }
 
@@ -333,7 +492,7 @@ fn a_copied_reference_missing_in_its_source_stays_missing_in_the_importer() {
             ]],
         })
     );
-    // Nothing relocates, so nothing relies on the interpretation.
+    // No target was selected, so expansion did not use the interpretation.
     let catalogue = Catalogue::from_inputs(&[
         SourceInput::supplied("base", &base),
         SourceInput::supplied("device", &device),
@@ -350,10 +509,10 @@ fn a_copied_reference_missing_in_its_source_stays_missing_in_the_importer() {
 }
 
 #[test]
-fn a_cycle_created_by_relocation_is_scoped_with_its_reference() {
-    // In Base, `a` copies `b`. Device refines its copy of `b` to copy its own `a`,
-    // whose copied reference now relocates back to Device's `b`.
-    let document = json!({
+fn only_a_real_cycle_in_the_device_is_unavailable() {
+    // Device/b -> Device/a -> Base/b terminates. Replacing the reference
+    // on Device/a with one to Device/b creates a real cycle.
+    let mut document = json!({
         "info": {},
         "sdfObject": {
             "Base": {"sdfData": {
@@ -367,6 +526,13 @@ fn a_cycle_created_by_relocation_is_scoped_with_its_reference() {
             "Other": {"sdfData": {"c": {"type": "string"}}}
         }
     });
+    let resolved = single(&document, "/sdfObject/Device");
+    assert_eq!(resolved["complete"], true, "{resolved}");
+    for name in ["a", "b"] {
+        assert_eq!(resolved["json"]["sdfData"][name], json!({"type": "number"}));
+    }
+    document["sdfObject"]["Device"]["sdfData"]["a"] =
+        json!({"sdfRef": "#/sdfObject/Device/sdfData/b"});
     let outcome = single(&document, "/sdfObject");
     assert_eq!(outcome["complete"], false);
     assert_eq!(
@@ -376,7 +542,7 @@ fn a_cycle_created_by_relocation_is_scoped_with_its_reference() {
                 "reference.effective_cycle",
                 "effective reference cycle",
                 "/sdfObject/Device/sdfData/a",
-                "/sdfObject/Base/sdfData/a/sdfRef"
+                "/sdfObject/Device/sdfData/a/sdfRef"
             ],
             [
                 "reference.effective_cycle",
@@ -395,7 +561,7 @@ fn a_cycle_created_by_relocation_is_scoped_with_its_reference() {
 }
 
 #[test]
-fn relocation_leaves_the_source_documents_unchanged() {
+fn expansion_leaves_the_source_documents_unchanged() {
     let catalogue = Catalogue::from_inputs(&[
         SourceInput::supplied("base", BASE),
         SourceInput::supplied("device", DEVICE),
@@ -417,7 +583,7 @@ fn relocation_leaves_the_source_documents_unchanged() {
     // own measurement.
     assert_eq!(
         effective(BASE, DEVICE, "/sdfObject/Device/sdfProperty/value")["json"]["minimum"],
-        10
+        0
     );
     assert_eq!(
         effective_in(
@@ -473,9 +639,7 @@ fn the_catalogue_check_keeps_the_sources_own_findings_beside_its_importer() {
 }
 
 #[test]
-fn an_edit_that_leaves_copied_references_in_place_keeps_their_relocated_meaning() {
-    // The edit changes the importer's lookalike Base and leaves the copied
-    // references, which keep relocating to Device's refinement.
+fn editing_the_importers_lookalike_does_not_change_the_sources_constraints() {
     let catalogue = Catalogue::from_inputs(&[
         SourceInput::supplied("base", BASE),
         SourceInput::supplied("device", DEVICE),
@@ -498,13 +662,15 @@ fn an_edit_that_leaves_copied_references_in_place_keeps_their_relocated_meaning(
         .edit()
         .unwrap();
     assert_eq!(result.fidelity(), Fidelity::Established);
-    // Checking the edited model relies on the relocation and completes.
+    // The copied requirement and the nested references use separate rules.
     let checking = result.checking().outcome().unwrap();
     assert!(checking.complete());
     assert_eq!(checking.errors(), 0);
     let wire: Value = serde_json::from_str(&result.to_json()).unwrap();
-    assert_eq!(wire["baseline"]["interpretations"], json!([RELOCATION]));
-    // The edited document's copies keep Device's refinement.
+    assert_eq!(
+        wire["baseline"]["interpretations"],
+        json!([RELOCATION, EXPANSION])
+    );
     let catalogue = result.catalogue();
     for property in ["value", "qualified"] {
         let pointer = format!("/sdfObject/Device/sdfProperty/{property}");
@@ -515,14 +681,14 @@ fn an_edit_that_leaves_copied_references_in_place_keeps_their_relocated_meaning(
         assert!(report.outcome().complete(), "{property}");
         assert_eq!(
             wire["result"]["json"],
-            json!({"type": "number", "minimum": 10}),
+            json!({"type": "number", "minimum": 0}),
             "{property}"
         );
     }
 }
 
 #[test]
-fn the_relocated_lookup_charges_the_shared_reference_allowance() {
+fn expansion_charges_each_reference_once_without_looking_up_the_importer_again() {
     use esdieff::Limits;
     let inspect = |references: usize| {
         let catalogue = Catalogue::with_limits(
@@ -543,10 +709,9 @@ fn the_relocated_lookup_charges_the_shared_reference_allowance() {
         let wire: Value = serde_json::from_str(&report.to_json()).unwrap();
         (report.outcome().complete(), conditions(&wire))
     };
-    // Copying Base and the property's own reference leave nothing for composing
-    // the importer on the relocated target's path.
+    // One application copies Base, the second expands its property's reference.
     assert_eq!(
-        inspect(2),
+        inspect(1),
         (
             false,
             vec![json!([
@@ -557,7 +722,7 @@ fn the_relocated_lookup_charges_the_shared_reference_allowance() {
             ])]
         )
     );
-    assert_eq!(inspect(3), (true, Vec::new()));
+    assert_eq!(inspect(2), (true, Vec::new()));
 }
 
 #[test]
@@ -578,7 +743,7 @@ fn reports_list_the_interpretation_exactly_when_a_result_relied_on_it() {
             wire["baseline"]["interpretations"]
         ])
     };
-    let listed = json!(["passed", [RELOCATION]]);
+    let listed = json!(["passed", [RELOCATION, EXPANSION]]);
     let omitted = json!(["passed", []]);
     assert_eq!(check(&[("base", BASE), ("device", DEVICE)]), listed);
     // Without an importer nothing is copied, so nothing relocates.
@@ -595,7 +760,7 @@ fn reports_list_the_interpretation_exactly_when_a_result_relied_on_it() {
     });
     assert_eq!(check(&[("base", &curie_only), ("device", DEVICE)]), listed);
     assert_eq!(check(&[("base", &curie_only)]), omitted);
-    // Copying only a same-document pointer outside the copy relies on nothing.
+    // A nested same-document pointer needs no namespace or relocation rule.
     let outside = serde_json::to_vec(&json!({
         "info": {},
         "sdfData": {"Outside": {"type": "number"}},
@@ -605,7 +770,10 @@ fn reports_list_the_interpretation_exactly_when_a_result_relied_on_it() {
         }
     }))
     .unwrap();
-    assert_eq!(check(&[("model", &outside)]), omitted);
+    assert_eq!(
+        check(&[("model", &outside)]),
+        json!(["passed", [EXPANSION]])
+    );
     // A copy within one document that reads a copied CURIE still reads it with
     // the prefixes of the document that wrote it.
     let curie = serde_json::to_vec(&json!({

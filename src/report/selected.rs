@@ -15,8 +15,7 @@ pub(crate) struct SelectedScope {
     document: SourceId,
     dependencies: Vec<SourceId>,
     unavailable: Vec<SourceId>,
-    /// Composition relied on copied-reference relocation.
-    relocation: bool,
+    composition: crate::effective::CompositionUse,
     /// A requested selector names Context, including when its details are omitted.
     pub(crate) context: bool,
     /// The composed model names `sdfType: "link"`, under ADR 0060: Link sdfType draft support.
@@ -33,7 +32,7 @@ impl SelectedScope {
             document,
             dependencies: Vec::new(),
             unavailable: Vec::new(),
-            relocation: false,
+            composition: Default::default(),
             context: false,
             link: false,
             interpretations: ValueInterpretations::default(),
@@ -57,7 +56,7 @@ impl SelectedScope {
                 }
             }
         }
-        self.relocation = model.relocation_interpretation;
+        self.composition.include(model.composition_use);
         self.link |= crate::link::used(model);
     }
 
@@ -77,9 +76,7 @@ impl SelectedScope {
     /// The baseline, naming the interpretations composition and the checks relied on.
     pub(crate) fn baseline_json(&self) -> Value {
         let mut interpretations: Vec<&str> = self.interpretations.ids().collect();
-        if self.relocation {
-            interpretations.push("copied-reference-relocation/1");
-        }
+        interpretations.extend(self.composition.ids());
         if self.set_aside.relies_on_reading(false) {
             interpretations.push("undeclared-extensions-ignorable/1");
         }

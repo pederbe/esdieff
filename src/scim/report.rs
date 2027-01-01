@@ -23,11 +23,7 @@ impl ScimResult<'_> {
             }));
         }
         let total = self.device_checks + self.counts.total;
-        let interpretations = if self.relocation {
-            &["copied-reference-relocation/1"][..]
-        } else {
-            &[]
-        };
+        let interpretations: Vec<_> = self.composition.ids().collect();
         let base = json!({
             "schema": "esdieff.report", "version": "1.5", "operation": "scim",
             "request": {

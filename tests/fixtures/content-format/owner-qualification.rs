@@ -237,10 +237,10 @@ fn required_summary_and_retained_fallback_fit_actual_common_header() {
 #[test]
 fn maximum_full_interpretations_fit_original_owners_growth_and_fallback() {
     use crate::{Limits, SourceInput};
-    const IDS: [&str;11] = ["unit-index-mapping/1", "unit-marker-identity/1", "I-CF-RANGE-1",
+    const IDS: [&str;12] = ["unit-index-mapping/1", "unit-marker-identity/1", "I-CF-RANGE-1",
         "content-format-model-meaning/1", "ADR0018-selected-representation", "byte-string-json/1",
         "unix-time-posix-coordinate/1", "uuid-bare-json/1", "uuid-opaque-value/1",
-        "copied-reference-relocation/1", "undeclared-extensions-ignorable/1"];
+        "copied-reference-relocation/1", "nested-sdfref-expansion/1", "undeclared-extensions-ignorable/1"];
     assert!(IDS.iter().all(|id|id.len()<=40));
     let c=6*"fixture".len()+4096+16384;
     let e=crate::registry::FULL_RESERVE;
@@ -255,11 +255,12 @@ fn maximum_full_interpretations_fit_original_owners_growth_and_fallback() {
     report.structure.temporal_use=crate::civil::CONVENTION_USED|crate::civil::KNOWLEDGE_USED;
     report.structure.abstract_use=3;
     report.structure.format_use=crate::formats::UUID_TEXT_USED|crate::formats::UUID_VALUE_USED;
-    report.effective[0].relocation_interpretation=true;
+    report.effective[0].composition_use.relocation=true;
+    report.effective[0].composition_use.nested_sdfref=true;
     report.structure.set_aside.classify(crate::role::Role::Data,"acme:note",false);
     let (base,result,_)=report.metadata(true);
     let ids=base["baseline"]["interpretations"].as_array().unwrap();
-    assert_eq!(ids.len(),11);
+    assert_eq!(ids.len(),IDS.len());
     assert_eq!(ids.capacity(),16);
     for id in IDS { assert!(ids.iter().any(|value|value==id)); }
     assert_eq!(base["baseline"]["registry_knowledge"].as_array().unwrap().len(),6);
@@ -273,11 +274,11 @@ fn maximum_full_interpretations_fit_original_owners_growth_and_fallback() {
     for encoded in [report.to_json(),report.render_human(0)] {
         assert!(encoded.len()<=cap);
         let wire:Value=serde_json::from_str(&encoded).unwrap();
-        assert_eq!(wire["baseline"]["interpretations"].as_array().unwrap().len(),11);
+        assert_eq!(wire["baseline"]["interpretations"].as_array().unwrap().len(),IDS.len());
         assert_eq!(wire["baseline"]["registry_knowledge"].as_array().unwrap().len(),6);
         assert!(wire["coverage"]["rows"].as_array().unwrap().is_empty());
         assert!(wire["diagnostics"]["items"].as_array().unwrap().is_empty());
     }
     assert!(report.to_human().len()<=cap);
-    println!("maximum combined Full: ids11 capacity16 original_E={e} one_extension_D={d} two_D_plus_growth_owners={owners} limit={} whole_with_retained_result={whole} whole_limit={} cap={cap}",4*e,4*cap);
+    println!("maximum combined Full: ids12 capacity16 original_E={e} one_extension_D={d} two_D_plus_growth_owners={owners} limit={} whole_with_retained_result={whole} whole_limit={} cap={cap}",4*e,4*cap);
 }

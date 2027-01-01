@@ -246,7 +246,7 @@ pub struct ScimResult<'a> {
     errors: u32,
     incomplete_checks: u32,
     device_checks: u32,
-    relocation: bool,
+    composition: crate::effective::CompositionUse,
     entries: Vec<ScimEntry>,
     omitted: u32,
     room: usize,
@@ -344,7 +344,7 @@ impl Catalogue {
             errors: 0,
             incomplete_checks: 0,
             device_checks: 0,
-            relocation: false,
+            composition: Default::default(),
             entries: Vec::new(),
             omitted: 0,
             room,
@@ -451,7 +451,7 @@ impl ScimResult<'_> {
             entry.index = Some(index as u32);
             self.record(entry);
         }
-        self.relocation = resolver.used_relocation();
+        self.composition = resolver.composition_use();
     }
 }
 

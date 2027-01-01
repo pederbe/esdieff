@@ -743,7 +743,7 @@ fn effective_inspection_establishes_needed_feature_context_without_assessing_mod
 }
 
 #[test]
-fn copied_internal_references_relocate_and_direct_item_imports_leave_independent_handles_usable() {
+fn nested_references_keep_the_source_bound_beside_unavailable_direct_items() {
     use esdieff::{EffectiveRequest, Field, Lookup};
     let text=br##"{"sdfThing":{"Base":{"sdfData":{"Local":{"minimum":1}},"sdfProperty":{"internal":{"sdfRef":"#/sdfThing/Base/sdfData/Local"},"good":{"type":"number"}}},"Use":{"sdfRef":"#/sdfThing/Base","sdfData":{"Local":{"minimum":2}}}},"sdfData":{"Target":{"type":"number"},"Array":{"type":"array","items":{"sdfRef":"#/sdfData/Target"}},"WrongTarget":{"sdfRef":"#/sdfData/Array/items"}}}"##;
     let catalogue = Catalogue::from_inputs(&[SourceInput::supplied("identities", text)]).unwrap();
@@ -762,10 +762,10 @@ fn copied_internal_references_relocate_and_direct_item_imports_leave_independent
         rows.iter()
             .any(|(name, value)| *name == "good" && matches!(value, Field::Present(_)))
     );
-    // The copied internal reference relocates to Use's own refined `Local`.
+    // The copied Property still uses Base's Local.
     let Some((_, Field::Present(internal))) = rows.iter().find(|(name, _)| *name == "internal")
     else {
-        panic!("relocated internal reference")
+        panic!("expanded internal reference")
     };
     assert_eq!(
         internal
@@ -777,7 +777,7 @@ fn copied_internal_references_relocate_and_direct_item_imports_leave_independent
             .require()
             .unwrap()
             .lexeme(),
-        "2"
+        "1"
     );
     let Lookup::Found(array) = model.definition(Class::Data, "Array") else {
         panic!("partial Array handle")

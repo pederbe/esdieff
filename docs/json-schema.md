@@ -40,8 +40,11 @@ Successful fidelity is `json-values`. This means the supported effective
 constraints describe ordinary JSON values using the mappings below. It does
 not establish whole-model validity, a protocol payload binding, satisfiability
 or generated-code correctness. Model acquisition and reference composition
-reuse the normal catalogue. The report records whether composition relied on
-the copied-reference relocation interpretation.
+reuse the normal catalogue. The report includes `nested_sdfref_expansion: true`
+when a copied `sdfRef` selected a target in its author's context. The separate
+`copied_reference_relocation` flag covers the remaining
+[ADR 0036 rules](report-contract.md) such as copied namespace prefixes
+and targets found through composition. Neither flag is a schema keyword.
 
 | Effective SDF quality | JSON Schema meaning |
 | --- | --- |

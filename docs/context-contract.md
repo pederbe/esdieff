@@ -26,7 +26,7 @@ Empty Context groups are allowed. A group must be a map, each named definition m
 
 A Context can reuse an `sdfData` description through a local `sdfRef` or a namespace reference to another supplied document. Reusing an Object or Thing also inherits its Context group. JSON Merge Patch lets the consumer refine constraints, add entries and delete inherited content with `null`. Final checks apply to the resulting descriptions.
 
-The [reuse example](../examples/context-reuse/README.md) inherits a Site and Sensor, reuses Location and AssetTag data descriptions, refines a calibration limit and removes a retired Context entry. Its [Rust example](../examples/context_reuse.rs) checks the selected model and asserts effective constraints and content origins. From the repository root:
+The [reuse example](../examples/context-reuse/README.md) inherits a Site and Sensor, reuses Location and AssetTag data descriptions, refines a local Offset limit and removes a retired Context entry. Its [Rust example](../examples/context_reuse.rs) checks the selected model and asserts effective constraints and content origins. Run these commands from the repository root.
 
 ```sh
 esdieff check --root examples/context-reuse/device.sdf.json --assessment full-baseline examples/context-reuse/base.sdf.json examples/context-reuse/device.sdf.json
@@ -34,7 +34,7 @@ esdieff inspect --view effective --document examples/context-reuse/device.sdf.js
 cargo run --example context_reuse
 ```
 
-Effective explanations identify inherited, overridden and deleted qualities, their nearest source content and the importing `sdfRef`. Internal copied references follow the importing definition's refinements under [ADR 0036: Copied reference relocation](adr/0036-copied-reference-relocation.md). Original documents remain unchanged.
+The installed sensor's local `Offset` maximum is 5. Its `calibration` Context still has a maximum of 10 because the Sensor's nested `sdfRef` expands before the installation patch. The explanation identifies the Sensor's original `Offset` as the source of the maximum and the reference on `calibration` as its importing consumer. This follows [ADR 0062](adr/0062-nested-sdfref-expansion.md).
 
 Missing or ambiguous targets, cycles, exhausted processing budgets and unsupported critical features leave dependent conclusions incomplete. Independent supported checks and subviews remain available. Namespace references use only supplied documents and never fetch a model from the network. A selected-model check excludes an inherited reference deleted by its patch, while a Catalogue check still checks that reference in the supplied donor.
 
@@ -65,7 +65,7 @@ esdieff generate --document examples/context-reuse/device.sdf.json --kind contex
 esdieff trace --document examples/context-reuse/device.sdf.json --trace context-vectors.jsonl examples/context-reuse/base.sdf.json examples/context-reuse/device.sdf.json
 ```
 
-The vectors identify `kind: "context"` and the selected pointer. Their targets include the inherited minimum of -10, the refined maximum of 5 and values just outside those bounds. Every vector passes replay against the same model because `expected` records its checked admission. Changing an admitted value to 6 fails replay. Removing the selected Context fails with `trace.unselectable`. To generate compound values with required entries and nested constraints, select the neighboring `location` Context instead.
+The vectors identify `kind: "context"` and the selected pointer. Their targets include the inherited minimum of -10, the inherited maximum of 10 and values just outside those bounds. Every vector passes replay against the same model because `expected` records its checked admission. Changing an admitted value to 11 fails replay. Removing the selected Context fails with `trace.unselectable`. To generate compound values with required entries and nested constraints, select the neighboring `location` Context instead.
 
 Use `--format human` or `--format json` on generation to inspect targets, admissions and omissions. Generation exits 3 when values remain undetermined or limits omit work. JSON Lines includes only settled values, so successful replay of that file does not establish that generation completed. Absent `nullable` can leave a generated null undetermined. An authored trace entry requiring that default stays undetermined even with an expected admission.
 
