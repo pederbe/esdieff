@@ -141,11 +141,18 @@ If the change is intentional, continue with
 ## Override a Property inside a reused Object
 
 Suppose `Base` defines `measurement` with a minimum of 0. Its `value`
-Property uses `"sdfRef": "#/sdfObject/Base/sdfData/measurement"`. When
-`Device` reuses `Base`, the Property already has that minimum. Raising
-`Device`'s local `measurement` minimum to 10 still lets `value` accept 5.
+Property uses `"sdfRef": "#/sdfObject/Base/sdfData/measurement"`.
+`Device` reuses `Base` and raises the minimum of its own `measurement` to 10.
+The nested `sdfRef` expands before the `Device` patch applies, so `value`
+keeps the minimum of 0 from `Base` and accepts 5.
 
-This patch also changes the Property in `Device`.
+Earlier versions of Esdieff incorrectly redirected the copied reference to
+`Device`'s `measurement`, giving `value` a minimum of 10. If `value` should
+use the minimum from `Base`, **leave the model unchanged** and check it
+with a build that includes [the fix for nested references](https://github.com/pederbe/esdieff/pull/217).
+
+If `value` needs its own minimum of 10, set it directly on the Property
+in `Device`.
 
 ```json
 {
@@ -155,7 +162,6 @@ This patch also changes the Property in `Device`.
 }
 ```
 
-To reuse the local data definition instead, set the Property's `sdfRef`
-to `#/sdfObject/Device/sdfData/measurement`. Earlier versions of Esdieff
-redirected the copied pointer automatically. Check models that relied on
-that behavior when upgrading.
+If `value` should follow changes to `Device`'s local `measurement`, replace
+`{"minimum": 10}` under `value` with
+`{"sdfRef": "#/sdfObject/Device/sdfData/measurement"}`.
