@@ -3,7 +3,7 @@
 use std::{fs, path::Path, process::Command};
 
 #[test]
-fn website_selection_tracks_published_inputs_without_publishing_source_only_changes() {
+fn post_merge_selection_tracks_website_and_cache_inputs_independently() {
     let workflow = fs::read_to_string(
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.github/workflows/ci.yml"),
     )
@@ -33,7 +33,7 @@ fn website_selection_tracks_published_inputs_without_publishing_source_only_chan
     ));
     fs::create_dir(&temporary).unwrap();
     let output_path = temporary.join("outputs");
-    let selected = |event: &str, base: &str, path: &str, second: &str| {
+    let plan = |event: &str, base: &str, path: &str, second: &str| {
         fs::write(&output_path, "").unwrap();
         let output = Command::new("bash")
             .args(["-c", &script])
@@ -47,8 +47,67 @@ fn website_selection_tracks_published_inputs_without_publishing_source_only_chan
             .output()
             .unwrap();
         assert!(output.status.success(), "path selection failed for {path}");
-        fs::read_to_string(&output_path).unwrap()
+        let output = fs::read_to_string(&output_path).unwrap();
+        let (checks, warm) = output.split_once("warm=").expect("cache decision");
+        (checks.to_owned(), warm.trim().parse::<bool>().unwrap())
     };
+    let selected =
+        |event: &str, base: &str, path: &str, second: &str| plan(event, base, path, second).0;
+    for path in [
+        "Cargo.lock",
+        "Cargo.toml",
+        "tools/release/Cargo.lock",
+        "tools/release/Cargo.toml",
+        "tools/terminal-html/Cargo.lock",
+        "tools/terminal-html/Cargo.toml",
+        "rust-toolchain.toml",
+        ".cargo/config.toml",
+        ".github/actions/cargo-download-cache/action.yml",
+        ".github/actions/tool/action.yml",
+        ".github/workflows/ci.yml",
+        "scripts/check.sh",
+        "scripts/check-plan.sh",
+        "scripts/install-dist.sh",
+    ] {
+        assert!(plan("push", "base", path, "").1, "{path}");
+    }
+    for path in [
+        "src/lib.rs",
+        "tools/release/src/smoke.rs",
+        "tools/terminal-html/src/main.rs",
+        "docs/source-workflow.md",
+        "tools/site/package-lock.json",
+        ".github/actions/site-dependencies/action.yml",
+        ".github/workflows/website.yml",
+        "renovate.json",
+    ] {
+        assert!(!plan("push", "base", path, "").1, "{path}");
+    }
+    for (first, second) in [
+        ("Cargo.lock", "site/index.html"),
+        ("site/index.html", "Cargo.lock"),
+    ] {
+        let (checks, warm) = plan("push", "base", first, second);
+        assert!(warm && checks.contains("website=true"));
+    }
+    assert!(plan("push", "", "README.md", "").1);
+    assert!(workflow.contains("warm: ${{ steps.paths.outputs.warm }}"));
+    let warm_job = workflow
+        .split_once("\n  warm:\n")
+        .unwrap()
+        .1
+        .split_once("\n  docs:\n")
+        .unwrap()
+        .0;
+    for required in [
+        "github.repository == 'pederbe/esdieff'",
+        "github.event_name == 'push'",
+        "github.ref == 'refs/heads/main'",
+        "needs.changes.outputs.warm == 'true'",
+        "bash scripts/check.sh --warm",
+    ] {
+        assert!(warm_job.contains(required), "missing {required}");
+    }
     for (path, rust, docs, website) in [
         ("site/index.html", false, true, true),
         ("site/og.png", false, true, true),
@@ -84,7 +143,7 @@ fn website_selection_tracks_published_inputs_without_publishing_source_only_chan
             format!(
                 "rust=false\nrelease_tools=false\nartifacts=false\ndocs=false\nwebsite={website}\n"
             ),
-            "post-merge selection must only retain website delivery for {path}"
+            "incorrect post-merge website selection for {path}"
         );
     }
     for base in ["checked-base", ""] {
@@ -267,7 +326,8 @@ fn aggregate_requires_selected_checks_and_accepts_only_intentional_skips() {
             "success", "skipped", "failure", "skipped", "false", "true", false,
         ),
     ] {
-        let output = Command::new("bash")
+        let mut command = Command::new("bash");
+        command
             .args(["-c", &gate])
             .env("CHANGES_RESULT", changes)
             .env("WEBSITE_SELECTED", "false")
@@ -277,14 +337,15 @@ fn aggregate_requires_selected_checks_and_accepts_only_intentional_skips() {
             .env("RUST_SELECTED", rust_selected)
             .env("RELEASE_TOOLS_SELECTED", "false")
             .env("ARTIFACTS_SELECTED", "false")
-            .env("DOCS_SELECTED", docs_selected)
-            .output()
-            .unwrap();
-        assert_eq!(
-            output.status.success(),
-            expected,
-            "incorrect aggregate result for checks={checks}, docs={docs}, artifacts={artifacts}"
-        );
+            .env("DOCS_SELECTED", docs_selected);
+        for warm in ["true", "false", "", "invalid"] {
+            let output = command.env("WARM_SELECTED", warm).output().unwrap();
+            assert_eq!(
+                output.status.success(),
+                expected && matches!(warm, "true" | "false"),
+                "incorrect aggregate result for checks={checks}, docs={docs}, artifacts={artifacts}, warm={warm}"
+            );
+        }
     }
     for (artifacts_selected, artifacts_result) in [("false", "skipped"), ("true", "success")] {
         for checks_result in ["success", "failure", "cancelled", "skipped"] {
@@ -293,6 +354,7 @@ fn aggregate_requires_selected_checks_and_accepts_only_intentional_skips() {
                     .args(["-c", &gate])
                     .env("CHANGES_RESULT", "success")
                     .env("WEBSITE_SELECTED", "false")
+                    .env("WARM_SELECTED", "false")
                     .env("CHECKS_RESULT", checks_result)
                     .env("DOCS_RESULT", "skipped")
                     .env("ARTIFACTS_RESULT", actual_artifacts)
@@ -368,6 +430,8 @@ fn local_checks_follow_the_plan() {
     }
     let preview = run("src/lib.rs", "docs/new.md", &["--plan"]);
     assert!(preview.contains("rust=true") && preview.contains("docs=true"));
+    assert!(preview.contains("warm=false"));
+    assert!(run("", "tools/terminal-html/Cargo.lock", &["--plan"]).contains("warm=true"));
     assert!(!preview.contains("cargo ") && !preview.contains("bash "));
 }
 

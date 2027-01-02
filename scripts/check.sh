@@ -11,9 +11,9 @@ case "$*" in
         RUNNER_TEMP=$(mktemp -d)
         trap 'rm -rf "$RUNNER_TEMP"' EXIT
         BASE=$(git merge-base HEAD "${CHECK_BASE:-origin/main}" || true)
-        unset rust release_tools docs artifacts website
+        unset rust release_tools docs artifacts website warm
         EVENT=local GITHUB_OUTPUT=/dev/stdout source scripts/check-plan.sh
-        for selected in "$rust" "$release_tools" "$docs" "$artifacts" "$website"; do
+        for selected in "$rust" "$release_tools" "$docs" "$artifacts" "$website" "$warm"; do
             case "$selected" in true|false) ;; *) echo 'Invalid check plan' >&2; exit 1 ;; esac
         done
         if [[ $* == --plan ]]; then exit 0; fi

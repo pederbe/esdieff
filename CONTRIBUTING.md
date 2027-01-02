@@ -22,7 +22,8 @@ Application checks include the release tools. The `docs` flag selects the site
 build, library examples and documentation tests. Install the
 [site prerequisites](tools/site/README.md#landing-page-styles) before running
 those checks. The `artifacts` flag selects hosted release checks and `website`
-marks inputs for post-merge delivery.
+marks inputs for post-merge delivery. The `warm` flag selects post-merge
+cache warming for changes to dependencies, the Rust toolchain or cache setup.
 
 To ignore the diff, use `--all` for the full Rust suite,
 `--release-tools-only` for release tooling or `--doctests` for library examples.
