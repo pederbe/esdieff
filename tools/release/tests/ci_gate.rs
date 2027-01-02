@@ -443,7 +443,7 @@ fn scheduled_clippy_only_runs_when_stable_changes() {
     assert!(clippy.contains("if: needs.stable.outputs.changed == 'true'"));
     assert!(clippy.contains("RUSTUP_TOOLCHAIN: ${{ needs.stable.outputs.version }}"));
     assert!(clippy.contains("run: bash scripts/check.sh --clippy"));
-    let matrix = "os: [ubuntu-22.04, ubuntu-22.04-arm, macos-15, windows-2022]";
+    let matrix = "os: [ubuntu-22.04, ubuntu-22.04-arm, macos-26, windows-2022]";
     assert!(clippy.contains(matrix));
     assert!(include_str!("../../../.github/workflows/ci.yml").contains(matrix));
 
