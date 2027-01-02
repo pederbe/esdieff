@@ -35,6 +35,7 @@ jobs:
       artifacts: ${{ steps.paths.outputs.artifacts }}
       docs: ${{ steps.paths.outputs.docs }}
       website: ${{ steps.paths.outputs.website }}
+      warm: ${{ steps.paths.outputs.warm }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -94,11 +95,13 @@ jobs:
   warm:
     name: Warm caches (${{ matrix.os }})
     needs: changes
-    if: github.repository == 'pederbe/esdieff' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: >-
+      github.repository == 'pederbe/esdieff' && github.event_name == 'push' &&
+      github.ref == 'refs/heads/main' && needs.changes.outputs.warm == 'true'
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, ubuntu-22.04-arm, macos-26, windows-2022, ubuntu-26.04]
+        os: [ubuntu-22.04, ubuntu-22.04-arm, macos-26, windows-2022]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     env:
@@ -107,18 +110,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - if: matrix.os == 'ubuntu-26.04'
+      # The tool cache key uses the OS and architecture across Ubuntu images.
+      - if: matrix.os == 'ubuntu-22.04'
         uses: ./.github/actions/tool
         with:
           tool: mdbook@0.5.4
           binary: mdbook
-      - if: matrix.os != 'ubuntu-26.04'
-        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           toolchain: stable
           components: rustfmt, clippy
-      - if: matrix.os != 'ubuntu-26.04'
-        id: rust
+      - id: rust
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: |
@@ -126,37 +128,33 @@ jobs:
             tools/release -> target
             tools/terminal-html -> target
           shared-key: checks-${{ matrix.os }}
-      - if: matrix.os != 'ubuntu-26.04'
-        id: cargo-downloads
+      - id: cargo-downloads
         uses: ./.github/actions/cargo-download-cache
       - name: Fetch locked Cargo dependencies
-        if: matrix.os != 'ubuntu-26.04' && steps.cargo-downloads.outputs.cache-hit != 'true'
+        if: steps.cargo-downloads.outputs.cache-hit != 'true'
         run: |
           cargo fetch --locked
           cargo fetch --locked --manifest-path tools/release/Cargo.toml
           cargo fetch --locked --manifest-path tools/terminal-html/Cargo.toml
       - name: Save Cargo downloads
-        if: matrix.os != 'ubuntu-26.04' && steps.cargo-downloads.outputs.cache-hit != 'true'
+        if: steps.cargo-downloads.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.CARGO_HOME }}/registry/cache
           key: ${{ steps.cargo-downloads.outputs.cache-key }}
       - name: Compile the checks
-        if: matrix.os != 'ubuntu-26.04' && steps.rust.outputs.cache-hit != 'true'
+        if: steps.rust.outputs.cache-hit != 'true'
         run: bash scripts/check.sh --warm
-      - if: matrix.os != 'ubuntu-26.04'
-        uses: ./.github/actions/tool
+      - uses: ./.github/actions/tool
         with:
           tool: cargo-about@0.9.3
           binary: cargo-about
-      - if: matrix.os != 'ubuntu-26.04'
-        uses: ./.github/actions/tool
+      - uses: ./.github/actions/tool
         with:
           tool: dist@0.33.1
           binary: dist
           script: bash scripts/install-dist.sh
-      - if: matrix.os != 'ubuntu-26.04'
-        uses: ./.github/actions/tool
+      - uses: ./.github/actions/tool
         with:
           tool: cargo-binstall@1.26.1
           binary: cargo-binstall
@@ -226,10 +224,11 @@ jobs:
           ARTIFACTS_SELECTED: ${{ needs.changes.outputs.artifacts }}
           DOCS_SELECTED: ${{ needs.changes.outputs.docs }}
           WEBSITE_SELECTED: ${{ needs.changes.outputs.website }}
+          WARM_SELECTED: ${{ needs.changes.outputs.warm }}
         run: |
           set -euo pipefail
           test "$CHANGES_RESULT" = success
-          for flag in "$RUST_SELECTED" "$RELEASE_TOOLS_SELECTED" "$ARTIFACTS_SELECTED" "$DOCS_SELECTED" "$WEBSITE_SELECTED"; do
+          for flag in "$RUST_SELECTED" "$RELEASE_TOOLS_SELECTED" "$ARTIFACTS_SELECTED" "$DOCS_SELECTED" "$WEBSITE_SELECTED" "$WARM_SELECTED"; do
             [[ $flag == true || $flag == false ]] || exit 1
           done
           if [ "$RUST_SELECTED" = true ] || [ "$RELEASE_TOOLS_SELECTED" = true ]; then

@@ -5,12 +5,14 @@ release_tools=false
 artifacts=false
 docs=false
 website=false
+warm=false
 if [ "$EVENT" = workflow_dispatch ] || [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
   rust=true
   release_tools=true
   artifacts=true
   docs=true
   website=true
+  warm=true
 else
   # Inspect both paths when a rename crosses check scopes.
   revision=(HEAD)
@@ -18,6 +20,17 @@ else
   git diff --no-renames --name-only -z "$BASE" "${revision[@]}" -- > "$RUNNER_TEMP/changed-paths"
   if [[ $EVENT == local ]]; then git ls-files --others --exclude-standard -z >> "$RUNNER_TEMP/changed-paths"; fi
   while IFS= read -r -d '' path; do
+    # Compiled dependencies, crate downloads and pinned tools share the
+    # post-merge matrix. Source changes alone leave these inputs intact.
+    case "$path" in
+      Cargo.toml|Cargo.lock|tools/release/Cargo.toml|tools/release/Cargo.lock|\
+      tools/terminal-html/Cargo.toml|tools/terminal-html/Cargo.lock|\
+      rust-toolchain|rust-toolchain.toml|.cargo/config|.cargo/config.toml|\
+      .github/actions/cargo-download-cache/*|.github/actions/tool/*|\
+      .github/workflows/ci.yml|scripts/check.sh|scripts/check-plan.sh|scripts/install-dist.sh)
+        warm=true
+        ;;
+    esac
     case "$path" in
       tools/release/tests/*|tools/release/src/distribution_checks.rs|tools/release/src/metadata.rs|tools/release/changelog.sh|release-plz.toml)
         release_tools=true
@@ -67,7 +80,7 @@ else
   done < "$RUNNER_TEMP/changed-paths"
 fi
 # Pull requests already passed validation against an up-to-date main.
-# After merging, select only website delivery. Manual and release
+# After merging, select only website delivery and cache warming. Manual and release
 # validation keep their full coverage.
 if [ "$EVENT" = push ]; then
   rust=false
@@ -75,4 +88,4 @@ if [ "$EVENT" = push ]; then
   artifacts=false
   docs=false
 fi
-printf 'rust=%s\nrelease_tools=%s\nartifacts=%s\ndocs=%s\nwebsite=%s\n' "$rust" "$release_tools" "$artifacts" "$docs" "$website" >> "$GITHUB_OUTPUT"
+printf 'rust=%s\nrelease_tools=%s\nartifacts=%s\ndocs=%s\nwebsite=%s\nwarm=%s\n' "$rust" "$release_tools" "$artifacts" "$docs" "$website" "$warm" >> "$GITHUB_OUTPUT"
